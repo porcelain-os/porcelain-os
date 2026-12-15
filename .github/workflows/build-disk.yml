@@ -27,7 +27,9 @@ env:
   IMAGE_NAME: ${{ github.event.repository.name }} # output of build.yml, keep in sync
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"  # do not edit
   DEFAULT_TAG: "latest"
-  BIB_IMAGE: "quay.io/centos-bootc/bootc-image-builder:latest"
+  # osbuild's Fedora-based builder: the CentOS one's rpm (4.19) can't unpack
+  # Fedora 45 packages, which breaks the installer ISO. Pinned to a tested build.
+  BIB_IMAGE: "ghcr.io/osbuild/bootc-image-builder@sha256:2807ad061b364daee01c5894243e94de4683e7bfb9229ce8ee32d4cc5ec1a010"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
