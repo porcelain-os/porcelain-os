@@ -1,0 +1,8 @@
+# Porcelain OS login (Phase 1).
+# tuigreet is a temporary text greeter; a Porcelain-styled greeter replaces it later.
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --asterisks --greeting 'Welcome to Porcelain OS' --cmd niri-session"
+user = "greetd"

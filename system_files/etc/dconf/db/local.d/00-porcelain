@@ -1,0 +1,5 @@
+# Porcelain OS defaults for GTK apps. Users can still change these.
+[org/gnome/desktop/interface]
+font-name='Red Hat Display 11'
+document-font-name='Red Hat Text 11'
+color-scheme='prefer-light'
