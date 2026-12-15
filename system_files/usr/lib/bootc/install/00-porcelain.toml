@@ -1,0 +1,4 @@
+# Porcelain OS: filesystem for new installs (bootc install, disk images, ISO).
+# The bare fedora-bootc base leaves this unset, so disk image builds fail without it.
+[install.filesystem.root]
+type = "xfs"
