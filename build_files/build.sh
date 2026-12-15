@@ -2,8 +2,31 @@
 
 set -ouex pipefail
 
+### Desktop (Phase 1: stock niri, styled by /etc/niri/config.kdl)
+# Installed before system_files/ is copied, so our configs win over the
+# packages' defaults (e.g. /etc/greetd/config.toml).
+dnf5 -y install \
+  niri xwayland-satellite \
+  greetd tuigreet \
+  swaybg swaylock fuzzel foot \
+  redhat-display-fonts redhat-text-fonts \
+  xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring \
+  pipewire-pulseaudio wireplumber \
+  mesa-dri-drivers mesa-vulkan-drivers \
+  brightnessctl playerctl xdg-user-dirs dconf
+
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
+
+# Boot to the greetd login screen.
+systemctl enable greetd.service
+systemctl set-default graphical.target
+
+# Compile the GTK defaults in /etc/dconf/db/local.d.
+dconf update
+
+# Fail the build if the niri config doesn't parse.
+niri validate -c /etc/niri/config.kdl
 
 ### Porcelain OS branding
 # Users see NAME/PRETTY_NAME (About screens, boot menu) and LOGO.
