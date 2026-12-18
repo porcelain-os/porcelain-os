@@ -2,18 +2,40 @@
 
 set -ouex pipefail
 
+### Slim the base (CLAUDE.md: minimal by default)
+# Server and cloud tooling a desktop never uses. Each group was checked
+# with a dry run: none of them takes bootc, podman or rpm-ostree with it.
+#   qemu-user-static-*  emulators for foreign CPUs (~173 MB)
+#   sos, boto3/botocore Red Hat support reports + Amazon cloud SDK (~129 MB)
+#   toolbox             developer containers
+#   sssd-*              corporate logins (Active Directory, LDAP)
+#   clevis-*            network-bound disk unlocking for servers
+#   nfs-utils           NFS network drives
+#   openssh-server      remote logins; a desktop shouldn't accept them
+dnf5 -y remove \
+  'qemu-user-static*' \
+  sos python3-boto3 python3-botocore python3-s3transfer \
+  toolbox \
+  'sssd*' \
+  'clevis*' \
+  nfs-utils \
+  openssh-server
+
 ### Desktop (Phase 1: stock niri, styled by /etc/niri/config.kdl)
 # Installed before system_files/ is copied, so our configs win over the
 # packages' defaults (e.g. /etc/greetd/config.toml).
-dnf5 -y install \
+# No weak dependencies: Fedora would otherwise add every "recommended"
+# package (alacritty, waybar, file indexers, codecs...). We list what we use.
+dnf5 -y install --setopt=install_weak_deps=False \
   niri xwayland-satellite \
   greetd tuigreet \
   swaybg swaylock fuzzel foot \
   redhat-display-fonts redhat-text-fonts \
+  google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring \
-  pipewire-pulseaudio wireplumber \
+  pipewire-pulseaudio pipewire-alsa wireplumber \
   mesa-dri-drivers mesa-vulkan-drivers \
-  brightnessctl playerctl xdg-user-dirs dconf
+  brightnessctl playerctl xdg-user-dirs xdg-utils dconf
 
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
@@ -21,6 +43,9 @@ cp -avf "/ctx/system_files"/. /
 # Boot to the greetd login screen.
 systemctl enable greetd.service
 systemctl set-default graphical.target
+
+# Fedora's usage counter pings Fedora's mirrors as a "Fedora" install.
+systemctl disable rpm-ostree-countme.timer
 
 # Compile the GTK defaults in /etc/dconf/db/local.d.
 dconf update
