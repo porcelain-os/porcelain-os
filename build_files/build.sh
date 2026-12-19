@@ -49,7 +49,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   "$NIRI_RPM" xwayland-satellite \
   greetd tuigreet \
   swaybg swaylock fuzzel foot \
-  redhat-display-fonts redhat-text-fonts \
+  redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring \
   pipewire-pulseaudio pipewire-alsa wireplumber \
@@ -58,6 +58,17 @@ dnf5 -y install --setopt=install_weak_deps=False \
 
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
+
+# The Terminal: system_files/ replaces foot.desktop (named Terminal, with the
+# Feather terminal icon). Hide foot's client and server entries, which would
+# show up in the launcher as two more terminals.
+for entry in footclient foot-server; do
+  echo "NoDisplay=true" >> "/usr/share/applications/$entry.desktop"
+done
+# Refresh the icon cache so the new icon is found.
+if command -v gtk-update-icon-cache >/dev/null; then
+  gtk-update-icon-cache -f /usr/share/icons/hicolor
+fi
 
 # Boot to the greetd login screen.
 systemctl enable greetd.service

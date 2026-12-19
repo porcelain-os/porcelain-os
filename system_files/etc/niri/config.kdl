@@ -368,6 +368,17 @@ window-rule {
     clip-to-geometry true
 }
 
+// Porcelain: the Terminal (foot) is glass. Its background is white at 55%
+// (/etc/xdg/foot/foot.ini); this blurs what is behind it.
+window-rule {
+    match app-id="^foot$"
+
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
 // Porcelain: the launcher (fuzzel, until the Porcelain launcher exists) is
 // frosted glass with the deck's 12px menu radius.
 layer-rule {
@@ -396,8 +407,9 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
-    // Porcelain: foot is the terminal for now (a developer aid until our own apps exist).
-    Mod+T hotkey-overlay-title="Open a Terminal: foot" { spawn "foot"; }
+    // Porcelain: foot, named Terminal, is the terminal for now (a developer aid
+    // until our own apps exist).
+    Mod+T hotkey-overlay-title="Open the Terminal" { spawn "foot"; }
     Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 

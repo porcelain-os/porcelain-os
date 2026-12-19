@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Porcelain OS: foot, presented as Terminal with the Feather terminal icon.
+Type=Application
+Exec=foot
+Icon=porcelain-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;foot;
+
+Name=Terminal
+GenericName=Terminal
+Comment=Run commands
