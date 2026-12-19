@@ -276,8 +276,11 @@ layout {
 // See the binds section below for more spawn examples.
 
 // Porcelain: the light wallpaper (light mode is the default).
-// The Porcelain shell (top bar, dock, widgets) will be started here later.
 spawn-at-startup "swaybg" "-m" "fill" "-i" "/usr/share/backgrounds/porcelain/porcelain-light.png"
+
+// Porcelain: the top bar (github.com/porcelain-os/shell). The dock, widgets,
+// launcher and notifications will be started here too once they exist.
+spawn-at-startup "porcelain-bar"
 
 // Porcelain: glass blur and grain, from the deck's Glass Material slide.
 // niri's defaults are passes 3, offset 3, noise 0.02, saturation 1.5.
@@ -385,6 +388,18 @@ layer-rule {
     match namespace="^launcher$"
 
     geometry-corner-radius 12
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+// Porcelain: the top bar is glass. It draws the deck's tint (white 55%, or
+// 8% in dark mode); this blurs what is behind it. With Reduce transparency
+// the bar draws a solid color instead.
+layer-rule {
+    match namespace="^porcelain-bar$"
+
     background-effect {
         blur true
         xray false
