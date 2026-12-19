@@ -27,12 +27,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-3
-NIRI_NVR=niri-26.04-3.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-4
+NIRI_NVR=niri-26.04-4.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=c7a859c183d211bab7e462404ee3cf319cec4fd747f4029a2fb3b166885cca39 ;;
-  aarch64) NIRI_SHA256=2a9f0a5b608ea28a23bdcad2b8571cd4ca13a8e9b9d5b5f37af202ff5c9d9cfd ;;
+  x86_64)  NIRI_SHA256=0a7c97f0cfe88195239db999f203727d74535e29b963fbf9ae40a81a8682acd2 ;;
+  aarch64) NIRI_SHA256=a99caf344566210bdc0edd3603a1ae8033f7dbcf8df164381061bc6789785f83 ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
