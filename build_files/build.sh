@@ -22,16 +22,17 @@ dnf5 -y remove \
   openssh-server
 
 ### Compositor: Porcelain's niri (github.com/porcelain-os/niri)
-# Our fork of niri, with floating windows as the default layout. That repo's
+# Our fork of niri: floating windows by default, title bars for apps that
+# want server-side decorations, and minimize. That repo's
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-1
-NIRI_NVR=niri-26.04-1.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-2
+NIRI_NVR=niri-26.04-2.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=b897578a710519e8a84ffff4f73d4e2664d35265e3ec59a81e4e95413b093667 ;;
-  aarch64) NIRI_SHA256=4486bd6f580ffb4e3025109468cbbc497240909515564bb532b4b94d361e57f4 ;;
+  x86_64)  NIRI_SHA256=c460ff67633a742d190fafdc9566d951f9f290152ed064112e4f4a739ec3df26 ;;
+  aarch64) NIRI_SHA256=590870d9a64d45a96ea05e810e07ecda9f6a5606cf31ef229015e7229682bd6f ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
