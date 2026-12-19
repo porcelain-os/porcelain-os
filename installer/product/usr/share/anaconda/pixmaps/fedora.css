@@ -1,0 +1,54 @@
+/* Porcelain OS installer style (light mode).
+ * Values come from the design deck (see CLAUDE.md, "Design system").
+ * This file replaces Fedora's stylesheet: Fedora's installer profile loads
+ * /usr/share/anaconda/pixmaps/fedora.css, and product.img overrides it.
+ */
+
+@define-color porcelain_bg_top #FBFCFD;
+@define-color porcelain_bg_bottom #EEF2F8;
+@define-color porcelain_text #223149;
+@define-color porcelain_accent #35577F;
+
+/* Sidebar: the deck's light gradient with the Porcelain lockup. */
+.logo-sidebar {
+    background-image: url('/usr/share/anaconda/pixmaps/sidebar-bg.png');
+    background-color: @porcelain_bg_bottom;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.logo {
+    background-image: url('/usr/share/anaconda/pixmaps/sidebar-logo.png');
+    background-position: 50% 28px;
+    background-repeat: no-repeat;
+    background-color: transparent;
+}
+
+.product-logo {
+    background-image: none;
+    background-color: transparent;
+}
+
+/* Top bar of each settings page: light, with ink text. */
+AnacondaSpokeWindow #nav-box {
+    background-color: @porcelain_bg_top;
+    background-image: none;
+    color: @porcelain_text;
+}
+
+/* Interface font and button shape from the deck. */
+* {
+    font-family: "Red Hat Display", sans-serif;
+}
+
+button {
+    border-radius: 8px;
+}
+
+button.suggested-action,
+.suggested-action {
+    background-image: none;
+    background-color: @porcelain_accent;
+    border-color: @porcelain_accent;
+    color: #FFFFFF;
+}

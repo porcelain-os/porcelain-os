@@ -92,10 +92,27 @@ jobs:
           types: ${{ matrix.disk-type }}
           additional-args: --use-librepo=True
 
+      # Replace Fedora's installer look with ours and rename the ISO's
+      # "Fedora-S-dvd-..." volume label. See installer/brand-iso.sh.
+      - name: Brand the installer (ISO only)
+        if: matrix.disk-type == 'anaconda-iso'
+        env:
+          ISO: ${{ steps.build.outputs.anaconda-iso-output-path }}
+        run: |
+          set -euxo pipefail
+          sudo podman run --rm \
+            -v "${PWD}/installer:/installer:ro" \
+            -v "$(dirname "${ISO}"):/out" \
+            quay.io/fedora/fedora:45 \
+            bash -c "dnf5 -y -q install xorriso isomd5sum cpio gzip mtools redhat-display-fonts \
+              && bash /installer/brand-iso.sh /out/$(basename "${ISO}") /installer/product"
+
       - name: Upload disk images and Checksum to Job Artifacts
         if: inputs.upload-to-s3 != true && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          # One artifact per disk type, so the ISO and the VM disk don't overwrite each other.
+          name: porcelain-os-${{ matrix.disk-type }}-${{ inputs.platform }}
           path: ${{ steps.build.outputs.output-directory }}
           if-no-files-found: error
           retention-days: 0
