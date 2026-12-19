@@ -357,12 +357,13 @@ window-rule {
     // block-out-from "screencast"
 }
 
-// Porcelain: every window floats (Mac-style), with 16px rounded corners.
+// Porcelain: every window has 16px rounded corners.
 // A rule with no "match" line applies to all windows.
+// Windows float by default in Porcelain's niri, so no open-floating rule is
+// needed; "open-floating false" in a rule tiles a window instead.
 // Windows that ask for blur through ext-background-effect get it automatically;
 // we don't force blur on opaque windows (it would cost GPU time for nothing).
 window-rule {
-    open-floating true
     geometry-corner-radius 16
     clip-to-geometry true
 }
