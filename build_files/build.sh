@@ -21,13 +21,31 @@ dnf5 -y remove \
   nfs-utils \
   openssh-server
 
-### Desktop (Phase 1: stock niri, styled by /etc/niri/config.kdl)
+### Compositor: Porcelain's niri (github.com/porcelain-os/niri)
+# Our fork of niri, with floating windows as the default layout. That repo's
+# CI builds the RPM and publishes it as a release; we pin the release and
+# check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
+# (epoch 1, so Fedora's package never wins).
+NIRI_RELEASE=porcelain-26.04-1
+NIRI_NVR=niri-26.04-1.porcelain.fc45
+ARCH=$(uname -m)
+case "$ARCH" in
+  x86_64)  NIRI_SHA256=b897578a710519e8a84ffff4f73d4e2664d35265e3ec59a81e4e95413b093667 ;;
+  aarch64) NIRI_SHA256=4486bd6f580ffb4e3025109468cbbc497240909515564bb532b4b94d361e57f4 ;;
+  *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
+esac
+NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
+curl -fsSL --retry 3 -o "$NIRI_RPM" \
+  "https://github.com/porcelain-os/niri/releases/download/$NIRI_RELEASE/$NIRI_NVR.$ARCH.rpm"
+echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
+
+### Desktop (styled by /etc/niri/config.kdl)
 # Installed before system_files/ is copied, so our configs win over the
 # packages' defaults (e.g. /etc/greetd/config.toml).
 # No weak dependencies: Fedora would otherwise add every "recommended"
 # package (alacritty, waybar, file indexers, codecs...). We list what we use.
 dnf5 -y install --setopt=install_weak_deps=False \
-  niri xwayland-satellite \
+  "$NIRI_RPM" xwayland-satellite \
   greetd tuigreet \
   swaybg swaylock fuzzel foot \
   redhat-display-fonts redhat-text-fonts \
