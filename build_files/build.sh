@@ -45,11 +45,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # (porcelain-bar). Its CI builds the RPM and publishes it as a release; we pin
 # the release and check its SHA256 (from the release's SHA256SUMS). The RPM
 # pulls in upower for the battery status.
-SHELL_RELEASE=v0.1.0-1
-SHELL_NVR=porcelain-shell-0.1.0-1.fc45
+SHELL_RELEASE=v0.1.1-1
+SHELL_NVR=porcelain-shell-0.1.1-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=d7688423127a7ba89341aca2bbd67c5cb75d6048e54117efff4c0e55434cfa3d ;;
-  aarch64) SHELL_SHA256=61fc291a7eac47df099d6db56e057ebb82cb5c4bfdac0d47af2672aff87d93d4 ;;
+  x86_64)  SHELL_SHA256=eb55aad38384f864175e1b9df041469b429b366904fe6f89ba58bb5202229dd8 ;;
+  aarch64) SHELL_SHA256=1497641bba1b74cefc44d1622ff58ea6a0d51d999bb69a862515a6e65ce44ae9 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
