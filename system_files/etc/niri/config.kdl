@@ -280,8 +280,8 @@ spawn-at-startup "swaybg" "-m" "fill" "-i" "/usr/share/backgrounds/porcelain/por
 
 // Porcelain: the shell (github.com/porcelain-os/shell). The settings daemon
 // applies ~/.config/porcelain/settings.json (display resolution and scale) at
-// login and whenever it is saved; then the top bar and the dock. Widgets,
-// launcher and notifications will be started here too once they exist.
+// login and whenever it is saved; then the top bar and the dock (which has app
+// search). Widgets and notifications will be started here too once they exist.
 spawn-at-startup "porcelain-settings" "--daemon"
 spawn-at-startup "porcelain-bar"
 spawn-at-startup "porcelain-dock"
@@ -438,18 +438,6 @@ window-rule {
     }
 }
 
-// Porcelain: the launcher (fuzzel, until the Porcelain launcher exists) is
-// frosted glass with the deck's 12px menu radius.
-layer-rule {
-    match namespace="^launcher$"
-
-    geometry-corner-radius 12
-    background-effect {
-        blur true
-        xray false
-    }
-}
-
 // Porcelain: the top bar is glass. It draws the deck's tint (white 55%, or
 // 8% in dark mode); this blurs what is behind it. With Reduce transparency
 // the bar draws a solid color instead.
@@ -505,7 +493,8 @@ binds {
     // Porcelain: repeat=false, so holding a shortcut opens one app, not one
     // per key repeat.
     Mod+T repeat=false hotkey-overlay-title="Open the Terminal" { spawn "foot"; }
-    Mod+D repeat=false hotkey-overlay-title="Search Apps" { spawn "fuzzel"; }
+    // Porcelain: app search lives in the dock's search field.
+    Mod+D repeat=false hotkey-overlay-title="Search Apps" { spawn "porcelain-dock" "--search"; }
     Super+Alt+L repeat=false hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.

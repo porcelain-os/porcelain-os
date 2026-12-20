@@ -46,11 +46,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # RPM and publishes it as a release; we pin the release and check its SHA256
 # (from the release's SHA256SUMS). The RPM pulls in upower for the battery
 # status and gnome-text-editor, which opens the settings file.
-SHELL_RELEASE=v0.4.1-1
-SHELL_NVR=porcelain-shell-0.4.1-1.fc45
+SHELL_RELEASE=v0.5.0-1
+SHELL_NVR=porcelain-shell-0.5.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=22afd1da6d4240f5d7e97207ce866011bcaa576009cf1f11228b7d496c3cd030 ;;
-  aarch64) SHELL_SHA256=91b86868a2a52ca1d3858a05b3719931ac4a0718a15e84527961dd0bb7cc60d9 ;;
+  x86_64)  SHELL_SHA256=1e7886e389af8c368e7089e51c58a88b8cc4949d38ccd5a4823801c9638f07af ;;
+  aarch64) SHELL_SHA256=e02f26d8123077cb7908f6e3052fdd6ba8aef4f1f51f2a85b824bcdf08804fb5 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -72,7 +72,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   NetworkManager-wifi wpa_supplicant \
   iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware \
   greetd tuigreet \
-  swaybg swaylock fuzzel foot gnome-text-editor \
+  swaybg swaylock foot gnome-text-editor \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring \
@@ -85,7 +85,7 @@ cp -avf "/ctx/system_files"/. /
 
 # The Terminal: system_files/ replaces foot.desktop (named Terminal, with the
 # Feather terminal icon). Hide foot's client and server entries, which would
-# show up in the launcher as two more terminals.
+# show up in app search as two more terminals.
 for entry in footclient foot-server; do
   echo "NoDisplay=true" >> "/usr/share/applications/$entry.desktop"
 done
