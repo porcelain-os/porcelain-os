@@ -67,15 +67,22 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # libglvnd-gles: OpenGL ES (libGLESv2.so.2). GTK apps (Text Editor) need it on
 # GPUs that only offer OpenGL ES, such as UTM's virtio-gpu; libepoxy loads it
 # at run time, so nothing pulls it in and GTK aborts without it.
+# Sound on laptops: Intel's audio DSP (most Intel laptops since about 2019)
+# needs Sound Open Firmware and ALSA's UCM profiles, or the speakers and
+# microphone stay silent. Bluetooth: bluez (the service only starts on
+# machines with a Bluetooth adapter); a pairing menu comes later.
+# Passwords: gnome-keyring is the one Secret Service, and gnome-keyring-pam
+# unlocks it with the login password (greetd's PAM file already calls it).
 dnf5 -y install --setopt=install_weak_deps=False \
   "$NIRI_RPM" "$SHELL_RPM" xwayland-satellite \
   NetworkManager-wifi wpa_supplicant \
   iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware \
+  alsa-sof-firmware alsa-ucm bluez \
   greetd tuigreet \
   swaybg swaylock foot gnome-text-editor \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
-  xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring \
+  xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring gnome-keyring-pam \
   pipewire-pulseaudio pipewire-alsa wireplumber \
   mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
   brightnessctl playerctl xdg-user-dirs xdg-utils dconf
@@ -100,6 +107,19 @@ systemctl set-default graphical.target
 
 # Fedora's usage counter pings Fedora's mirrors as a "Fedora" install.
 systemctl disable rpm-ostree-countme.timer
+
+# Server services a desktop doesn't use. Installs are plain xfs (no RAID, no
+# LVM to monitor; the packages stay for custom partitioning in the
+# installer), nothing prints yet (avahi finds printers), and accounts are
+# ordinary ones, not systemd-homed.
+systemctl disable avahi-daemon.service avahi-daemon.socket \
+  mdmonitor.service raid-check.timer lvm2-monitor.service \
+  systemd-homed.service systemd-homed-activate.service
+
+# One password store: xdg-desktop-portal-gnome pulls in oo7 (a second
+# Secret Service), but gnome-keyring is the one in use (niri's portal config
+# picks it), so oo7 is masked and can never start beside it.
+systemctl --global mask oo7-daemon.service oo7-portal.service
 
 # Compile the GTK defaults in /etc/dconf/db/local.d.
 dconf update
