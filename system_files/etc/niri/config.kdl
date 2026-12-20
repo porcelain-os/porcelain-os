@@ -337,7 +337,9 @@ gestures {
     }
 }
 
-// Porcelain settings. All off by default.
+// Porcelain: dark mode, Reduce transparency and Reduce motion are set in
+// ~/.config/porcelain/settings.json ("appearance"); the settings daemon passes
+// them to niri. This section is only the default until it does. All off.
 // porcelain {
 //     // Dark mode.
 //     dark-mode
