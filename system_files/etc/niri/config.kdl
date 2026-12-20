@@ -404,6 +404,15 @@ layer-rule {
         blur true
         xray false
     }
+
+    // The bar's menus (network, sound, battery, notifications): the same
+    // glass, with the deck's 12px menu corners.
+    popups {
+        geometry-corner-radius 12
+        background-effect {
+            blur true
+        }
+    }
 }
 
 binds {
