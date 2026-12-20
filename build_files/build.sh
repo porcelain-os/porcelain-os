@@ -90,6 +90,11 @@ dnf5 -y install --setopt=install_weak_deps=False \
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
 
+# The licenses: Apache-2.0 for the code and configuration, all rights reserved for Porcelain OS
+# artwork (the wallpapers, the logo), and MIT for the Feather Terminal icon.
+install -d /usr/share/licenses/porcelain-os
+cp -a /ctx/licenses/. /usr/share/licenses/porcelain-os/
+
 # The Terminal: system_files/ replaces foot.desktop (named Terminal, with the
 # Feather terminal icon). Hide foot's client and server entries, which would
 # show up in app search as two more terminals.

@@ -2,6 +2,8 @@
 FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
+COPY LICENSE ASSETS-LICENSE.md /licenses/
+COPY LICENSES /licenses/LICENSES
 
 # Base Image
 # Bare Fedora bootc: kernel, systemd, networking and bootc updates/rollback.
