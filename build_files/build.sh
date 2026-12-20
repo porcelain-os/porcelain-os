@@ -41,15 +41,16 @@ curl -fsSL --retry 3 -o "$NIRI_RPM" \
 echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 
 ### Shell: the Porcelain top bar (github.com/porcelain-os/shell)
-# Our layer-shell clients, written in Rust; for now the top bar
-# (porcelain-bar). Its CI builds the RPM and publishes it as a release; we pin
-# the release and check its SHA256 (from the release's SHA256SUMS). The RPM
-# pulls in upower for the battery status.
-SHELL_RELEASE=v0.3.1-1
-SHELL_NVR=porcelain-shell-0.3.1-1.fc45
+# Our layer-shell clients, written in Rust: the top bar (porcelain-bar), the
+# dock (porcelain-dock) and Settings (porcelain-settings). Its CI builds the
+# RPM and publishes it as a release; we pin the release and check its SHA256
+# (from the release's SHA256SUMS). The RPM pulls in upower for the battery
+# status and gnome-text-editor, which opens the settings file.
+SHELL_RELEASE=v0.4.0-1
+SHELL_NVR=porcelain-shell-0.4.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=b85e7d9a206afed3fe22fb53d7231c0db2739a38e389beeb9460d125d3678258 ;;
-  aarch64) SHELL_SHA256=30a641146ed553a84d85f0ad56c5605a15ac5090f81882245502626b21d438c8 ;;
+  x86_64)  SHELL_SHA256=82f9705a32bb889c2ce102c73e27636df99c373bd1bbe7191a7d78b4e958db5b ;;
+  aarch64) SHELL_SHA256=b5ec20e3c07f802f265a03297a7ff6e16f670547749ea799d6ad91c8306b5ca4 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -68,7 +69,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   NetworkManager-wifi wpa_supplicant \
   iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware \
   greetd tuigreet \
-  swaybg swaylock fuzzel foot \
+  swaybg swaylock fuzzel foot gnome-text-editor \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring \
