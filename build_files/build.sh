@@ -64,6 +64,9 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # package (alacritty, waybar, file indexers, codecs...). We list what we use.
 # Wi-Fi: NetworkManager's Wi-Fi plugin and wpa_supplicant, plus Intel's Wi-Fi
 # firmware (only recommended by linux-firmware, so otherwise left out).
+# libglvnd-gles: OpenGL ES (libGLESv2.so.2). GTK apps (Text Editor) need it on
+# GPUs that only offer OpenGL ES, such as UTM's virtio-gpu; libepoxy loads it
+# at run time, so nothing pulls it in and GTK aborts without it.
 dnf5 -y install --setopt=install_weak_deps=False \
   "$NIRI_RPM" "$SHELL_RPM" xwayland-satellite \
   NetworkManager-wifi wpa_supplicant \
@@ -74,7 +77,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring \
   pipewire-pulseaudio pipewire-alsa wireplumber \
-  mesa-dri-drivers mesa-vulkan-drivers \
+  mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
   brightnessctl playerctl xdg-user-dirs xdg-utils dconf
 
 # Copy the contents of system_files/ of the git repo to /
