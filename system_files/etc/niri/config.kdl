@@ -470,6 +470,15 @@ layer-rule {
         blur true
         xray false
     }
+
+    // Its popups (the search panel, an icon's name label): the same glass,
+    // with the deck's 12px menu corners.
+    popups {
+        geometry-corner-radius 12
+        background-effect {
+            blur true
+        }
+    }
 }
 
 binds {
