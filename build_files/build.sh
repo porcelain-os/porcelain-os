@@ -41,8 +41,8 @@ curl -fsSL --retry 3 -o "$NIRI_RPM" \
 echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 
 ### Shell: the Porcelain top bar (github.com/porcelain-os/shell)
-# Our layer-shell clients, written in Rust: the top bar (porcelain-bar), the
-# dock (porcelain-dock) and Settings (porcelain-settings). Its CI builds the
+# Our layer-shell clients, written in Rust: the top bar and the dock
+# (porcelain-shell, one process) and Settings (porcelain-settings). Its CI builds the
 # RPM and publishes it as a release; we pin the release and check its SHA256
 # (from the release's SHA256SUMS). The RPM pulls in upower for the battery
 # status and gnome-text-editor, which opens the settings file.
@@ -131,8 +131,8 @@ dconf update
 
 # Fail the build if the niri config doesn't parse.
 niri validate -c /etc/niri/config.kdl
-# The top bar that config starts must be installed.
-porcelain-bar --version
+# The shell that config starts must be installed.
+porcelain-shell --version
 
 ### Porcelain OS branding
 # Users see NAME/PRETTY_NAME (About screens, boot menu) and LOGO.
