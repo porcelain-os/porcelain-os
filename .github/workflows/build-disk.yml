@@ -21,6 +21,7 @@ on:
     paths:
       - 'disk_config/disk.toml'
       - 'disk_config/iso.toml'
+      - 'installer/**'
       - '.github/workflows/build-disk.yml'
 
 env:
@@ -106,6 +107,24 @@ jobs:
             quay.io/fedora/fedora:45 \
             bash -c "dnf5 -y -q install xorriso isomd5sum cpio gzip mtools redhat-display-fonts \
               && bash /installer/brand-iso.sh /out/$(basename "${ISO}") /installer/product"
+
+      # x86 only: the arm64 runners have no KVM.
+      - name: Start the installer from a USB stick (x86 ISO only)
+        if: matrix.disk-type == 'anaconda-iso' && inputs.platform == 'amd64'
+        env:
+          ISO: ${{ steps.build.outputs.anaconda-iso-output-path }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 ovmf socat >/dev/null
+          sudo installer/boot-iso.sh "${ISO}" "${RUNNER_TEMP}/boot-iso"
+
+      - name: Keep the installer's screenshot
+        if: always() && matrix.disk-type == 'anaconda-iso' && inputs.platform == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-start-test
+          path: ${{ runner.temp }}/boot-iso
+          if-no-files-found: ignore
 
       - name: Upload disk images and Checksum to Job Artifacts
         if: inputs.upload-to-s3 != true && github.event_name != 'pull_request'

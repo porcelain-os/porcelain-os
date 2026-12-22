@@ -7,7 +7,9 @@
 # 2. Renames the volume label. osbuild hardcodes "Fedora-S-dvd-<arch>-<ver>"
 #    whenever os-release ID=fedora, and the boot configs find the installer
 #    by that label, so every config that names it is updated too, including
-#    the copy inside the EFI boot image.
+#    the copies inside the EFI boot images. x86 ISOs have two of those: the
+#    file /images/efiboot.img, and a hidden one in its own partition, which is
+#    what a PC starts from a USB stick.
 # 3. Re-implants the media checksum so "Test this media" keeps working.
 #
 # Runs in a Fedora container that has: xorriso isomd5sum cpio gzip mtools
@@ -24,6 +26,21 @@ ARCH=$(echo "$OLD" | cut -d- -f4)
 NEW="PorcelainOS-${ARCH:-installer}"
 echo "Volume label: ${OLD} -> ${NEW}"
 [ -n "$OLD" ] || { echo "Could not read the volume label" >&2; exit 1; }
+
+# Update the label in every .cfg inside a FAT image. Sets changed=1 if it did.
+patch_fat() {
+  local img=$1 name=$2 f
+  changed=0
+  while read -r f; do
+    mcopy -n -o -i "$img" "::$f" "$W/fatcfg"
+    if grep -q "$OLD" "$W/fatcfg"; then
+      sed -i "s/${OLD}/${NEW}/g" "$W/fatcfg"
+      mcopy -o -i "$img" "$W/fatcfg" "::$f"
+      echo "== updated ${name}:${f}"
+      changed=1
+    fi
+  done < <(mdir -/ -b -i "$img" :: | sed 's|^::||' | grep -i '\.cfg$')
+}
 
 # 1. product.img (gzipped newc cpio, the format Anaconda's dracut unpacks)
 cp -a "$PRODUCT" "$W/product"
@@ -53,16 +70,7 @@ done
 if xorriso -indev "$ISO" -find /images/efiboot.img 2>/dev/null | grep -q efiboot; then
   xorriso -osirrox on -indev "$ISO" -extract /images/efiboot.img "$W/efiboot.img" 2>/dev/null
   chmod u+w "$W/efiboot.img"
-  changed=0
-  while read -r f; do
-    mcopy -n -i "$W/efiboot.img" "::$f" "$W/fatcfg"
-    if grep -q "$OLD" "$W/fatcfg"; then
-      sed -i "s/${OLD}/${NEW}/g" "$W/fatcfg"
-      mcopy -o -i "$W/efiboot.img" "$W/fatcfg" "::$f"
-      echo "== updated efiboot.img:${f}"
-      changed=1
-    fi
-  done < <(mdir -/ -b -i "$W/efiboot.img" :: | sed 's|^::||' | grep -i '\.cfg$')
+  patch_fat "$W/efiboot.img" efiboot.img
   [ "$changed" = 1 ] && MAPS+=(-map "$W/efiboot.img" /images/efiboot.img)
 fi
 
@@ -71,6 +79,28 @@ xorriso -indev "$ISO" -outdev "$W/branded.iso" \
   -volid "$NEW" \
   -boot_image any replay \
   "${MAPS[@]}"
+
+# 3b. The EFI image firmware really starts. On x86 it isn't a file but a hidden
+# partition that xorriso copies over unchanged, so update it where it lies.
+read -r BLOCKS LBA < <(xorriso -indev "$W/branded.iso" -report_el_torito plain 2>/dev/null \
+  | awk '/^El Torito boot img/ && $7 == "UEFI" { print $(NF-1), $NF }')
+[ -n "${LBA:-}" ] || { echo "No UEFI boot image in the ISO" >&2; exit 1; }
+read_efi() {
+  dd if="$W/branded.iso" of="$1" bs=2048 skip="$LBA" count=$((BLOCKS / 4)) status=none
+}
+read_efi "$W/efi.img"
+patch_fat "$W/efi.img" "UEFI boot image"
+if [ "$changed" = 1 ]; then
+  dd if="$W/efi.img" of="$W/branded.iso" bs=2048 seek="$LBA" conv=notrunc status=none
+fi
+# Read it back: a config that names the old label can't find the installer.
+read_efi "$W/efi-check.img"
+mcopy -n -o -i "$W/efi-check.img" ::/EFI/BOOT/grub.cfg "$W/fatcfg"
+if grep -q "$OLD" "$W/fatcfg" || ! grep -q "$NEW" "$W/fatcfg"; then
+  echo "The UEFI boot menu doesn't look for ${NEW}" >&2
+  exit 1
+fi
+
 implantisomd5 --force "$W/branded.iso"
 mv -f "$W/branded.iso" "$ISO"
 
