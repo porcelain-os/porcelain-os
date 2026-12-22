@@ -126,12 +126,16 @@ systemctl disable avahi-daemon.service avahi-daemon.socket \
 # picks it), so oo7 is masked and can never start beside it.
 systemctl --global mask oo7-daemon.service oo7-portal.service
 
+# The top bar and the dock start with niri, for every user, and start again if
+# they crash (/usr/lib/systemd/user/porcelain-shell.service).
+systemctl --global enable porcelain-shell.service
+
 # Compile the GTK defaults in /etc/dconf/db/local.d.
 dconf update
 
 # Fail the build if the niri config doesn't parse.
 niri validate -c /etc/niri/config.kdl
-# The shell that config starts must be installed.
+# The shell that its service starts must be installed.
 porcelain-shell --version
 
 ### Porcelain OS branding

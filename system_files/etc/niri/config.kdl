@@ -282,13 +282,14 @@ layout {
 // Porcelain: the light wallpaper (light mode is the default).
 spawn-at-startup "swaybg" "-m" "fill" "-i" "/usr/share/backgrounds/porcelain/porcelain-light.png"
 
-// Porcelain: the shell (github.com/porcelain-os/shell). The settings daemon
-// applies ~/.config/porcelain/settings.json (display resolution and scale) at
-// login and whenever it is saved; then porcelain-shell, which draws the top bar
-// and the dock (with app search) in one process. Widgets and notifications will
-// be started here too once they exist.
+// Porcelain: the settings daemon (github.com/porcelain-os/shell) applies
+// ~/.config/porcelain/settings.json (display resolution and scale) at login and
+// whenever it is saved.
 spawn-at-startup "porcelain-settings" "--daemon"
-spawn-at-startup "porcelain-shell"
+
+// Porcelain: the top bar and the dock (porcelain-shell) aren't started here.
+// They are a systemd user service, porcelain-shell.service, so they start again
+// if they crash. A spawn-at-startup line for them would make a second pair.
 
 // Porcelain: glass blur and grain come from porcelain.kdl.
 
