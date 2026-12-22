@@ -13,3 +13,21 @@ podman run --rm --privileged --pid=host --pull=never \
   "$image" \
   bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
   --karg console=tty0 --karg console=ttyS0 "/disk/$(basename "$disk")"
+
+# The graphical installer (Anaconda) also writes /etc/fstab, with btrfs options for / that
+# `bootc install` never writes. Add the same lines, so the test sees what a real install sees.
+loop=$(losetup --find --show --partscan "$disk")
+root=$(mktemp -d)
+trap 'umount "$root" 2>/dev/null || true; losetup --detach "$loop"' EXIT
+udevadm settle
+partition=$(lsblk --noheadings --raw --output PATH,SIZE --bytes "$loop" | grep "^${loop}p" | sort -k2 -n | tail -1 | cut -d' ' -f1)
+mount "$partition" "$root"
+fstabs=("$root"/ostree/deploy/*/deploy/*/etc)
+[ -d "${fstabs[0]}" ]
+cat > "${fstabs[0]}/fstab" <<FSTAB
+#
+# /etc/fstab
+# Created by anaconda on Tue Dec 22 12:00:00 2026
+#
+UUID=$(blkid -s UUID -o value "$partition") / btrfs subvol=root,compress=zstd:1 0 0
+FSTAB
