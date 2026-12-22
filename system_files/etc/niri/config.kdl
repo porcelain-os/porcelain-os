@@ -3,10 +3,17 @@
 // Based on niri 26.04's default config (GPL-3.0-or-later, github.com/niri-wm/niri).
 // Porcelain changes are marked "Porcelain:". Values come from the Porcelain design deck.
 //
+// Porcelain's look (window gaps, glass, window animations, corner radii) comes from
+// /usr/share/niri/porcelain.kdl, generated from the design tokens and installed with niri.
+// It's included first, so a setting written further down in this file wins over it.
+//
 // This config is in the KDL format: https://kdl.dev
 // "/-" comments out the following node.
 // Check the wiki for a full description of the configuration:
 // https://niri-wm.github.io/niri/Configuration:-Introduction
+
+// Porcelain: the look, from the design tokens.
+include "/usr/share/niri/porcelain.kdl"
 
 // Input device configuration.
 // Find the full list of options on the wiki:
@@ -115,11 +122,8 @@ input {
 // Find more information on the wiki:
 // https://niri-wm.github.io/niri/Configuration:-Layout
 layout {
-    // Set gaps around windows in logical pixels.
-    gaps 16
-
-    // Porcelain: light-mode desktop base (Mist). The wallpaper covers it.
-    background-color "#EEF2F8"
+    // Porcelain: the gaps around windows and the desktop's base color come from
+    // porcelain.kdl.
 
     // When to center a column when changing focus, options are:
     // - "never", default behavior, focusing an off-screen column will keep at the left
@@ -286,14 +290,7 @@ spawn-at-startup "porcelain-settings" "--daemon"
 spawn-at-startup "porcelain-bar"
 spawn-at-startup "porcelain-dock"
 
-// Porcelain: glass blur and grain, from the deck's Glass Material slide.
-// niri's defaults are passes 3, offset 3, noise 0.02, saturation 1.5.
-blur {
-    passes 3
-    offset 3
-    noise 0.02
-    saturation 1.8
-}
+// Porcelain: glass blur and grain come from porcelain.kdl.
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
@@ -328,39 +325,8 @@ animations {
     // Slow down all animations by this factor. Values below 1 speed them up instead.
     // slowdown 3.0
 
-    // Porcelain motion (the design deck's Motion slides). One curve everywhere, the "calm
-    // glide"; only a window opening settles a little past its size. Menus, minimize and the
+    // Porcelain: the window animations come from porcelain.kdl. Menus, minimize and the
     // title bar's focus fade are timed inside the compositor.
-    window-open {
-        duration-ms 220
-        curve "cubic-bezier" 0.3 1.2 0.6 1.0
-    }
-    window-close {
-        duration-ms 160
-        curve "cubic-bezier" 0.22 1.0 0.36 1.0
-    }
-    // Maximize and unmaximize: the frame glides, the contents are not stretched.
-    window-resize {
-        duration-ms 240
-        curve "cubic-bezier" 0.22 1.0 0.36 1.0
-    }
-    window-movement {
-        duration-ms 240
-        curve "cubic-bezier" 0.22 1.0 0.36 1.0
-    }
-    horizontal-view-movement {
-        duration-ms 240
-        curve "cubic-bezier" 0.22 1.0 0.36 1.0
-    }
-    // Workspaces sit side by side and slide horizontally.
-    workspace-switch {
-        duration-ms 300
-        curve "cubic-bezier" 0.22 1.0 0.36 1.0
-    }
-    overview-open-close {
-        duration-ms 280
-        curve "cubic-bezier" 0.22 1.0 0.36 1.0
-    }
 }
 
 // The top-left hot corner opens the Overview. Off by default: the Overview stays on its
@@ -371,13 +337,15 @@ gestures {
     }
 }
 
-// Porcelain settings. All off by default.
+// Porcelain: dark mode, Reduce transparency and Reduce motion are set in
+// ~/.config/porcelain/settings.json ("appearance"); the settings daemon passes
+// them to niri. This section is only the default until it does. All off.
 // porcelain {
 //     // Dark mode.
 //     dark-mode
 //     // Solid surfaces instead of glass.
 //     reduce-transparency
-//     // Plain 120 ms fades instead of scaling, sliding and settling.
+//     // Plain fades instead of scaling, sliding and settling.
 //     reduce-motion
 // }
 
@@ -416,16 +384,11 @@ window-rule {
     // block-out-from "screencast"
 }
 
-// Porcelain: every window has 16px rounded corners.
-// A rule with no "match" line applies to all windows.
+// Porcelain: every window has rounded corners (porcelain.kdl).
 // Windows float by default in Porcelain's niri, so no open-floating rule is
 // needed; "open-floating false" in a rule tiles a window instead.
 // Windows that ask for blur through ext-background-effect get it automatically;
 // we don't force blur on opaque windows (it would cost GPU time for nothing).
-window-rule {
-    geometry-corner-radius 16
-    clip-to-geometry true
-}
 
 // Porcelain: the Terminal (foot) is glass. Its background is white at 55%
 // (/etc/xdg/foot/foot.ini); this blurs what is behind it.
@@ -438,48 +401,11 @@ window-rule {
     }
 }
 
-// Porcelain: the top bar is glass. It draws the deck's tint (white 55%, or
-// 8% in dark mode); this blurs what is behind it. With Reduce transparency
-// the bar draws a solid color instead.
-layer-rule {
-    match namespace="^porcelain-bar$"
-
-    background-effect {
-        blur true
-        xray false
-    }
-
-    // The bar's menus (network, sound, battery, notifications): the same
-    // glass, with the deck's 12px menu corners.
-    popups {
-        geometry-corner-radius 12
-        background-effect {
-            blur true
-        }
-    }
-}
-
-// Porcelain: the dock is glass too, with the deck's 16px dock corners. Its
-// edge strip (porcelain-dock-edge, there while a maximized window hides the
-// dock) is invisible and isn't matched.
-layer-rule {
-    match namespace="^porcelain-dock$"
-
-    geometry-corner-radius 16
-    background-effect {
-        blur true
-        xray false
-    }
-
-    // Its popups (the search panel, an icon's name label): the same glass,
-    // with the deck's 12px menu corners.
-    popups {
-        geometry-corner-radius 12
-        background-effect {
-            blur true
-        }
-    }
-}
+// Porcelain: the top bar and the dock are glass, with their menus and popups;
+// their rules are in porcelain.kdl. They draw the deck's tint (or a solid color
+// with Reduce transparency); niri blurs what is behind them. The dock's edge strip
+// (porcelain-dock-edge, there while a maximized window hides the dock) is
+// invisible and isn't matched.
 
 binds {
     // Keys consist of modifiers separated by + signs, followed by an XKB key name
