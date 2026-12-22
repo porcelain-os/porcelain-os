@@ -1,6 +1,9 @@
 [customizations.installer.kickstart]
 contents = """
 %post
+# Installing without internet (Wi-Fi is often set up later) makes the installer turn
+# automatic time off for good. Keep it on: the clock is then right once there is internet.
+systemctl enable chronyd.service
 bootc switch --mutate-in-place --transport registry ghcr.io/porcelain-os/porcelain-os:latest
 %end
 """

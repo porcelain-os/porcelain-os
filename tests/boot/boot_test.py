@@ -41,6 +41,7 @@ BAR_HEIGHT = 30
 DOCK_STRIP = 72
 SETTLE_SECONDS = 30
 IDLE_SECONDS = 120
+KERNEL_MESSAGE = "porcelain-boot-test-message"
 
 
 class Failed(Exception):
@@ -242,7 +243,12 @@ def check_desktop(vm, out, password, measured):
     uptime = lambda: float(vm.run("cut -d' ' -f1 /proc/uptime"))
     measured["boot_to_login_s"] = uptime()
     time.sleep(2)
+    # Drivers log while the login screen is up (Wi-Fi connecting, Bluetooth starting). Log a
+    # warning too: it must not land on the screen. /dev/vcs1 is the text the screen shows.
+    vm.run(f"echo '<4>{KERNEL_MESSAGE}' > /dev/kmsg; sleep 1")
     photograph(out / "login.png")
+    if vm.run(f"grep -ac {KERNEL_MESSAGE} /dev/vcs1", check=False) != "0":
+        raise Failed("kernel messages are printed over the login screen")
 
     log("logging in")
     vm.type(f"{USER}\n")
