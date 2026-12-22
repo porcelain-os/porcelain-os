@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Boots a Porcelain OS image in a VM and checks that it reaches the desktop.
+
+    boot_test.py --disk disk.raw --out results/ [--image-bytes N]
+
+It logs in at the real login screen, checks that niri and the shell run with the bar and the
+dock on screen and that no systemd unit failed, then measures memory, idle work, times and
+sizes, and compares them with limits.toml.
+
+The image itself is booted unchanged. The test needs a root shell inside: QEMU's command line
+passes one as a systemd credential (see systemd.system-credentials(7)), so it exists only in
+this VM. Through it the test adds a user with a random password. The VM writes to a snapshot
+of the disk, which is gone when it stops.
+
+Runs on Linux with KVM. niri needs a GPU with OpenGL, so the VM gets virtio-gpu, drawn by
+the host's OpenGL (Mesa's software renderer in CI, inside Xvfb). That is enough to see that the
+desktop is there, but it says nothing about how smooth it is on real hardware.
+"""
+
+import argparse
+import base64
+import gzip
+import json
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageGrab
+
+HERE = Path(__file__).parent
+USER = "tester"
+WIDTH, HEIGHT = 1920, 1080
+BAR_HEIGHT = 30
+# The strip at the bottom that holds the dock (60 px tall, 12 px above the edge).
+DOCK_STRIP = 72
+SETTLE_SECONDS = 30
+IDLE_SECONDS = 120
+
+
+class Failed(Exception):
+    """A check that didn't pass. The message says what is wrong with the image."""
+
+
+def log(message):
+    print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
+
+
+class Vm:
+    """The VM: QEMU, its monitor (QMP) and a root shell inside."""
+
+    def __init__(self, disk, out):
+        self.out = out
+        self.qmp_path = out / "qmp.sock"
+        self.shell_path = out / "shell.sock"
+        firmware = next(p for p in ("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_CODE.fd") if os.path.exists(p))
+        credentials = {
+            "systemd.extra-unit.boot-test-shell.service": (
+                "[Unit]\nDescription=Root shell for the boot test\n"
+                "[Service]\nType=exec\n"
+                "ExecStart=/bin/bash -c 'exec /bin/bash 0<>/dev/virtio-ports/boot-test 1>&0 2>&1'\n"
+            ),
+            "systemd.unit-dropin.multi-user.target": "[Unit]\nWants=boot-test-shell.service\n",
+        }
+        command = [
+            "qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host",
+            "-smp", "4", "-m", "4G",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={firmware}",
+            "-drive", f"if=virtio,format=raw,file={disk},snapshot=on",
+            "-device", "virtio-vga-gl", "-display", "sdl,gl=on", "-full-screen",
+            "-nic", "user,model=virtio-net-pci",
+            "-audiodev", "none,id=snd", "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd",
+            "-serial", f"file:{out}/serial.log",
+            "-qmp", f"unix:{self.qmp_path},server=on,wait=off",
+            "-device", "virtio-serial",
+            "-chardev", f"socket,id=shell,path={self.shell_path},server=on,wait=off",
+            "-device", "virtserialport,chardev=shell,name=boot-test",
+        ]
+        for name, value in credentials.items():
+            encoded = base64.b64encode(value.encode()).decode()
+            command += ["-smbios", f"type=11,value=io.systemd.credential.binary:{name}={encoded}"]
+        self.started = time.monotonic()
+        self.process = subprocess.Popen(command, stdout=open(out / "qemu.log", "w"), stderr=subprocess.STDOUT)
+        self.qmp = self._connect(self.qmp_path)
+        self.qmp_file = self.qmp.makefile("rw")
+        self.qmp_file.readline()
+        self.monitor("qmp_capabilities")
+        self.shell = self._connect(self.shell_path)
+        self.buffer = b""
+
+    def _connect(self, path):
+        for _ in range(100):
+            if self.process.poll() is not None:
+                raise RuntimeError(f"QEMU stopped: {(self.out / 'qemu.log').read_text()}")
+            try:
+                connection = socket.socket(socket.AF_UNIX)
+                connection.connect(str(path))
+                return connection
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError(f"can't connect to {path}")
+
+    def monitor(self, command, **arguments):
+        self.qmp_file.write(json.dumps({"execute": command, "arguments": arguments}) + "\n")
+        self.qmp_file.flush()
+        while True:
+            reply = json.loads(self.qmp_file.readline())
+            if "error" in reply:
+                raise RuntimeError(f"{command}: {reply['error']}")
+            if "return" in reply:
+                return reply["return"]
+
+    def type(self, text):
+        for character in text:
+            key = "ret" if character == "\n" else character
+            # Released well before the next key, or a repeated letter would be lost.
+            self.monitor("send-key", keys=[{"type": "qcode", "data": key}], **{"hold-time": 30})
+            time.sleep(0.12)
+
+    def run(self, script, timeout=30, check=True):
+        """Runs a bash script as root in the VM and returns what it prints."""
+        token = secrets.token_hex(8)
+        encoded = base64.b64encode(script.encode()).decode()
+        self.shell.sendall(
+            f"bash -c \"$(echo {encoded} | base64 -d)\" </dev/null; printf '\\n%s %s\\n' {token} $?\n".encode()
+        )
+        deadline = time.monotonic() + timeout
+        end = re.compile(rb"\n" + token.encode() + rb" (\d+)\n")
+        while not (match := end.search(self.buffer)):
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError(f"no answer from the VM in {timeout} s: {script[:80]!r}")
+            self.shell.settimeout(left)
+            try:
+                self.buffer += self.shell.recv(1 << 16)
+            except TimeoutError:
+                continue
+        output = self.buffer[: match.start()].decode(errors="replace")
+        self.buffer = self.buffer[match.end():]
+        if check and match[1] != b"0":
+            raise RuntimeError(f"exit code {match[1].decode()}: {script[:200]!r}\n{output}")
+        return output.strip()
+
+    def answers(self):
+        try:
+            return self.run("echo yes", timeout=1) == "yes"
+        except TimeoutError:
+            return False
+
+    def run_as_user(self, script, **options):
+        """The same as the logged-in user, inside the desktop session."""
+        encoded = base64.b64encode(script.encode()).decode()
+        return self.run(
+            "export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus\n"
+            "export NIRI_SOCKET=$(ls -t /run/user/1000/niri.*.sock 2>/dev/null | head -1)\n"
+            f"cd / && runuser -u {USER} -- bash -c \"$(echo {encoded} | base64 -d)\"",
+            **options,
+        )
+
+    def fetch(self, path, to):
+        to.write_bytes(gzip.decompress(base64.b64decode(self.run(f"gzip -c {path} | base64 -w0", timeout=60))))
+
+    def stop(self):
+        self.process.kill()
+        self.process.wait()
+
+
+def wait_for(what, check, timeout):
+    """Waits until `check` returns something true; returns it."""
+    deadline = time.monotonic() + timeout
+    while True:
+        if value := check():
+            return value
+        if time.monotonic() > deadline:
+            raise Failed(f"{what}: not there after {timeout} s")
+        time.sleep(0.25)
+
+
+def layers(vm):
+    reply = vm.run_as_user("niri msg --json layers", check=False)
+    try:
+        return {layer["namespace"] for layer in json.loads(reply)}
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return set()
+
+
+def screen_size(vm):
+    [output] = json.loads(vm.run_as_user("niri msg --json outputs")).values()
+    return output["logical"]["width"], output["logical"]["height"]
+
+
+def photograph(to):
+    """Saves what the VM's monitor shows (QEMU's window, the only one on this X display)."""
+    ImageGrab.grab(xdisplay=os.environ["DISPLAY"]).save(to)
+
+
+def screenshot(vm, to):
+    path = f"/run/user/1000/{to.name}"
+    vm.run_as_user(f"niri msg action screenshot-screen --show-pointer false --path {path}")
+    wait_for("a screenshot from niri", lambda: vm.run(f"tail -c 12 {path} | grep -c IEND", check=False) == "1", 15)
+    vm.fetch(path, to)
+    return Image.open(to).convert("RGB")
+
+
+def changed(a, b, box):
+    """The share of a region's pixels that differ between two screenshots."""
+    difference = ImageChops.difference(a.crop(box), b.crop(box)).convert("L").point(lambda v: 255 if v > 8 else 0)
+    return difference.histogram()[255] / (difference.width * difference.height)
+
+
+SAMPLE = r"""
+for name in niri porcelain-shell; do
+  pid=$(pgrep -o -u 1000 -x "$name")
+  echo "$name.pid $pid"
+  echo "$name.wakeups $(cat /proc/$pid/task/*/status | awk '/^voluntary_ctxt/ {n += $2} END {print n}')"
+  echo "$name.cpu_ns $(cat /proc/$pid/task/*/schedstat | awk '{n += $1} END {printf "%d\n", n}')"
+  echo "$name.pss_kb $(awk '/^Pss:/ {print $2}' /proc/$pid/smaps_rollup)"
+done
+echo "system.switches $(awk '/^ctxt/ {print $2}' /proc/stat)"
+echo "system.cpu_us $(awk '/^usage_usec/ {print $2}' /sys/fs/cgroup/cpu.stat)"
+echo "system.memory_kb $(awk '/^MemTotal/ {t = $2} /^MemAvailable/ {a = $2} END {print t - a}' /proc/meminfo)"
+echo "uptime $(cut -d' ' -f1 /proc/uptime)"
+"""
+
+
+def sample(vm):
+    return {key: float(value) for key, value in (line.split() for line in vm.run(SAMPLE).splitlines())}
+
+
+def check_desktop(vm, out, password, measured):
+    """Every check that the desktop is there, in order."""
+    log("waiting for the VM to boot")
+    # What is sent before the shell listens is lost, so keep knocking.
+    wait_for("an answer from the system (see serial.log)", vm.answers, 120)
+    vm.run(f"useradd --create-home --uid 1000 {USER} && echo {USER}:{password} | chpasswd")
+    wait_for("the login screen (tuigreet)", lambda: vm.run("pgrep -x tuigreet", check=False), 60)
+    uptime = lambda: float(vm.run("cut -d' ' -f1 /proc/uptime"))
+    measured["boot_to_login_s"] = uptime()
+    time.sleep(2)
+    photograph(out / "login.png")
+
+    log("logging in")
+    vm.type(f"{USER}\n")
+    time.sleep(1.5)
+    vm.type(f"{password}\n")
+    login = uptime()
+    wait_for("a session after logging in", lambda: vm.run(f"loginctl list-sessions --no-legend | grep -w {USER}", check=False), 20)
+    wait_for("niri", lambda: vm.run("pgrep -u 1000 -x niri", check=False), 30)
+    wait_for("porcelain-shell", lambda: vm.run("pgrep -u 1000 -x porcelain-shell", check=False), 30)
+    wait_for("the bar and the dock", lambda: {"porcelain-bar", "porcelain-dock"} <= layers(vm), 30)
+    measured["login_to_desktop_s"] = uptime() - login
+    log("the bar and the dock are on screen")
+
+    # A virtual monitor starts at 640x480. Memory depends on the size, so use a usual one.
+    vm.run_as_user(f"niri msg output Virtual-1 mode {WIDTH}x{HEIGHT}")
+    wait_for(f"a {WIDTH}x{HEIGHT} screen", lambda: screen_size(vm) == (WIDTH, HEIGHT), 10)
+
+    state = vm.run("timeout 60 systemctl is-system-running --wait", timeout=70, check=False)
+    failed = vm.run("systemctl --failed --plain --no-legend | awk '{print $1}'").split()
+    failed += vm.run_as_user("systemctl --user --failed --plain --no-legend | awk '{print $1}'").split()
+    log(f"system state: {state}")
+    # niri starts with its built-in settings when its config is broken.
+    config = vm.run_as_user("niri validate >/dev/null 2>&1 && echo valid || niri validate 2>&1", check=False)
+    if config != "valid":
+        raise Failed(f"niri rejects its config: {config[-300:]}")
+    if failed:
+        raise Failed(f"failed units: {', '.join(failed)}")
+
+    log(f"idle for {SETTLE_SECONDS} + {IDLE_SECONDS} s")
+    time.sleep(SETTLE_SECONDS)
+    before = sample(vm)
+    time.sleep(IDLE_SECONDS)
+    after = sample(vm)
+    for name in ("niri", "porcelain-shell"):
+        if before[f"{name}.pid"] != after[f"{name}.pid"]:
+            raise Failed(f"{name} restarted while idle")
+    seconds = after["uptime"] - before["uptime"]
+    rate = lambda key: (after[key] - before[key]) / seconds
+    measured["shell_memory_mb"] = after["porcelain-shell.pss_kb"] / 1024
+    measured["niri_memory_mb"] = after["niri.pss_kb"] / 1024
+    measured["system_memory_mb"] = after["system.memory_kb"] / 1024
+    measured["shell_wakeups_per_s"] = rate("porcelain-shell.wakeups")
+    measured["niri_wakeups_per_s"] = rate("niri.wakeups")
+    measured["shell_cpu_ms_per_s"] = rate("porcelain-shell.cpu_ns") / 1e6
+    measured["niri_cpu_ms_per_s"] = rate("niri.cpu_ns") / 1e6
+    measured["system_cpu_ms_per_s"] = rate("system.cpu_us") / 1e3
+    measured["system_switches_per_s"] = rate("system.switches")
+    measured["packages"] = int(vm.run("rpm -qa | wc -l"))
+
+    photograph(out / "monitor.png")
+
+    # Both panels are really drawn: their places on screen change when the shell is stopped.
+    with_shell = screenshot(vm, out / "desktop.png")
+    vm.run("pkill -TERM -u 1000 -x porcelain-shell")
+    wait_for("the shell to stop", lambda: not layers(vm) & {"porcelain-bar", "porcelain-dock"}, 10)
+    time.sleep(1)
+    without = screenshot(vm, out / "desktop-without-shell.png")
+    width, height = with_shell.size
+    bar = changed(with_shell, without, (0, 0, width, BAR_HEIGHT))
+    dock = changed(with_shell, without, (0, height - DOCK_STRIP, width, height))
+    log(f"{width}x{height}; drawn: bar {bar:.0%} of its strip, dock {dock:.0%}")
+    if bar < 0.9:
+        raise Failed(f"the bar isn't drawn (it covers {bar:.0%} of the top strip)")
+    if dock < 0.05:
+        raise Failed(f"the dock isn't drawn (it covers {dock:.0%} of the bottom strip)")
+
+
+def save_logs(vm, out):
+    try:
+        vm.run("journalctl -b --no-pager -o short-precise > /run/journal.txt", timeout=60)
+        vm.fetch("/run/journal.txt", out / "journal.txt")
+    except Exception as error:  # The VM may be gone; serial.log is what's left then.
+        log(f"no journal: {error}")
+
+
+def compare(measured, limits):
+    """The summary table, and the numbers over their limit."""
+    rows, over = [], []
+    for name, limit in limits.items():
+        value = measured.get(name)
+        unit = limit["unit"]
+        if value is None:
+            rows.append(f"| {limit['title']} | not measured | | |")
+            continue
+        maximum = limit.get("max")
+        shown = f"{value:,.0f}" if value >= 100 or float(value).is_integer() else f"{value:.2f}"
+        if maximum is None:
+            rows.append(f"| {limit['title']} | {shown} {unit} | none | reported only |")
+        elif value > maximum:
+            rows.append(f"| {limit['title']} | **{shown} {unit}** | {maximum:,} {unit} | ❌ over |")
+            over.append(f"{limit['title']}: {shown} {unit}, limit {maximum:,} {unit}")
+        else:
+            rows.append(f"| {limit['title']} | {shown} {unit} | {maximum:,} {unit} | ✅ |")
+    return ["| | Measured | Limit | |", "|---|---|---|---|", *rows], over
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--disk", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--image-bytes", type=int, help="the image's compressed size")
+    arguments = parser.parse_args()
+    out = arguments.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+
+    limits = tomllib.loads((HERE / "limits.toml").read_text())
+    password = secrets.token_hex(8)
+    measured = {}
+    if arguments.image_bytes:
+        measured["image_mb"] = arguments.image_bytes / 2**20
+    problem = None
+    vm = Vm(arguments.disk.resolve(), out)
+    try:
+        check_desktop(vm, out, password, measured)
+    except (Failed, RuntimeError, TimeoutError) as error:
+        problem = str(error)
+        try:
+            photograph(out / "failed.png")
+        except Exception:
+            pass
+    finally:
+        save_logs(vm, out)
+        vm.stop()
+
+    (out / "measured.json").write_text(json.dumps(measured, indent=2) + "\n")
+    table, over = compare(measured, limits)
+    if problem:
+        headline = f"❌ **The desktop didn't come up right:** {problem}"
+    elif over:
+        headline = "❌ **The desktop works, but it is over a limit:** " + "; ".join(over)
+    else:
+        headline = "✅ **Boots to the desktop, within every limit.**"
+    summary = "\n".join(["## Boot test", "", headline, "", *table, "",
+                         "Limits: `tests/boot/limits.toml`. Drawn by a software renderer, so this says nothing about smoothness."])
+    print(summary, flush=True)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a") as file:
+            file.write(summary + "\n")
+    sys.exit(1 if problem or over else 0)
+
+
+if __name__ == "__main__":
+    main()
