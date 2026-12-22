@@ -284,11 +284,11 @@ spawn-at-startup "swaybg" "-m" "fill" "-i" "/usr/share/backgrounds/porcelain/por
 
 // Porcelain: the shell (github.com/porcelain-os/shell). The settings daemon
 // applies ~/.config/porcelain/settings.json (display resolution and scale) at
-// login and whenever it is saved; then the top bar and the dock (which has app
-// search). Widgets and notifications will be started here too once they exist.
+// login and whenever it is saved; then porcelain-shell, which draws the top bar
+// and the dock (with app search) in one process. Widgets and notifications will
+// be started here too once they exist.
 spawn-at-startup "porcelain-settings" "--daemon"
-spawn-at-startup "porcelain-bar"
-spawn-at-startup "porcelain-dock"
+spawn-at-startup "porcelain-shell"
 
 // Porcelain: glass blur and grain come from porcelain.kdl.
 
@@ -429,7 +429,7 @@ binds {
     // per key repeat.
     Mod+T repeat=false hotkey-overlay-title="Open the Terminal" { spawn "foot"; }
     // Porcelain: app search lives in the dock's search field.
-    Mod+D repeat=false hotkey-overlay-title="Search Apps" { spawn "porcelain-dock" "--search"; }
+    Mod+D repeat=false hotkey-overlay-title="Search Apps" { spawn "porcelain-shell" "--search"; }
     Super+Alt+L repeat=false hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
