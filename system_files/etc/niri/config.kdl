@@ -279,15 +279,13 @@ layout {
 // which may be more convenient to use.
 // See the binds section below for more spawn examples.
 
-// Porcelain: the light wallpaper (light mode is the default).
-spawn-at-startup "swaybg" "-m" "fill" "-i" "/usr/share/backgrounds/porcelain/porcelain-light.png"
-
 // Porcelain: the settings daemon (github.com/porcelain-os/shell) applies
-// ~/.config/porcelain/settings.json (display resolution and scale) at login and
-// whenever it is saved.
+// ~/.config/porcelain/settings.json (dark mode for niri, the Terminal and GTK
+// apps; display resolution and scale) at login and whenever it is saved.
 spawn-at-startup "porcelain-settings" "--daemon"
 
-// Porcelain: the top bar and the dock (porcelain-shell) aren't started here.
+// Porcelain: the wallpaper (light or dark), the top bar and the dock
+// (porcelain-shell) aren't started here.
 // They are a systemd user service, porcelain-shell.service, so they start again
 // if they crash. A spawn-at-startup line for them would make a second pair.
 

@@ -1,8 +1,8 @@
-# Porcelain: the top bar and the dock. niri.service starts it at login, and
+# Porcelain: the wallpaper, the top bar and the dock. niri.service starts it at login, and
 # systemd starts it again if it crashes.
 
 [Unit]
-Description=Porcelain shell (top bar and dock)
+Description=Porcelain shell (wallpaper, top bar and dock)
 PartOf=graphical-session.target
 After=graphical-session.target
 # Give up after 5 starts in 5 minutes, so a shell that keeps crashing doesn't
