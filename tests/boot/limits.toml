@@ -1,0 +1,73 @@
+# Speed and size limits for the boot test (boot_test.py), which fails when a number is over
+# its `max`. Raising one is fine when it buys something: say what in the pull request.
+#
+# The ranges come from five boots of the same image on GitHub's x86 runners on 2026-12-22
+# (4 CPUs, 4 GB, a 1920x1080 screen, software rendering). "Idle" is two minutes at an empty
+# desktop. Without a `max`, a number is only reported.
+
+[image_mb]
+title = "Image download"
+unit = "MiB"
+max = 1375  # 1,325. The same for every boot; Fedora's updates move it a little.
+
+[packages]
+title = "Packages"
+unit = ""
+max = 745  # 734. The same for every boot; Fedora sometimes splits a package.
+
+[shell_memory_mb]
+title = "Shell memory (Pss)"
+unit = "MiB"
+max = 48  # 43.0 to 43.6. The bar and the dock.
+
+[niri_memory_mb]
+title = "niri memory (Pss)"
+unit = "MiB"
+max = 82  # 74.3 to 75.3. Includes the software renderer.
+
+[system_memory_mb]
+title = "Memory in use, whole system"
+unit = "MiB"
+max = 610  # 534 to 549.
+
+[shell_wakeups_per_s]
+title = "Shell wakeups, idle"
+unit = "/s"
+max = 0.2  # 0.03 to 0.04: the clock, once a minute. Any polling would show.
+
+[niri_wakeups_per_s]
+title = "niri wakeups, idle"
+unit = "/s"
+max = 4  # 3.15 to 3.16.
+
+[shell_cpu_ms_per_s]
+title = "Shell CPU, idle"
+unit = "ms/s"
+max = 0.2  # 0.02 to 0.03.
+
+[niri_cpu_ms_per_s]
+title = "niri CPU, idle"
+unit = "ms/s"
+max = 1  # 0.38 to 0.45. Runners differ in speed.
+
+[system_switches_per_s]
+title = "Context switches, whole system, idle"
+unit = "/s"
+max = 170  # 90 to 112. Catches a new service that keeps waking up.
+
+# Too uneven to fail on:
+
+[system_cpu_ms_per_s]
+title = "CPU, whole system, idle"
+unit = "ms/s"
+# 2.2 to 3.5. It depends on the runner's processor.
+
+[boot_to_login_s]
+title = "Boot to login screen"
+unit = "s"
+# 9.8 to 13.0. It depends on the runner's disk and on what else runs there.
+
+[login_to_desktop_s]
+title = "Login to desktop"
+unit = "s"
+# 1.6 to 2.4, for the same reason.

@@ -92,6 +92,20 @@ jobs:
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
 
+      # The boot test below gets this image, compressed the way the registry has it.
+      - name: Save the image for the boot test
+        if: matrix.arch == 'amd64'
+        run: podman push ${IMAGE_NAME}:${DEFAULT_TAG} oci:${RUNNER_TEMP}/image
+
+      - name: Upload the image for the boot test
+        if: matrix.arch == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-amd64
+          path: ${{ runner.temp }}/image
+          compression-level: 0
+          retention-days: 1
+
       # These `if` statements are so that pull requests for your custom images do not make it publish any packages under your name without you knowing
       # They also check if the runner is on the default branch so that things like the merge queue (if you enable it), are going to work
       - name: Login to GitHub Container Registry
@@ -108,6 +122,85 @@ jobs:
           set -euox pipefail
           podman push ${IMAGE_NAME}:${DEFAULT_TAG} \
             ${IMAGE_REGISTRY}/${IMAGE_NAME}:${DEFAULT_TAG}-${{ matrix.arch }}
+
+  # Boots the image in a VM, logs in, and checks that the desktop is there and within the
+  # limits in tests/boot/limits.toml. x86 only: GitHub's arm64 runners have no KVM.
+  # Publishing doesn't wait for it.
+  boot_test:
+    name: Boot test (amd64)
+    needs: build_push
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    env:
+      PACKAGES: >-
+        qemu-system-x86 qemu-system-gui qemu-system-modules-opengl ovmf xvfb
+        libgl1-mesa-dri libegl1 python3-pil
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Download the image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-amd64
+          path: ${{ runner.temp }}/image
+
+      # Ubuntu's mirror sometimes takes many minutes, so keep the packages. They fit one
+      # version of the runner's own image.
+      - name: Name the package cache
+        id: packages
+        run: echo "key=boot-test-${ImageOS}-${ImageVersion}-$(sha256sum <<< "$PACKAGES" | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore QEMU's packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/packages
+          key: ${{ steps.packages.outputs.key }}
+
+      - name: Install QEMU
+        run: |
+          if ls ~/packages/*.deb > /dev/null 2>&1; then
+            # Not apt: it would download them again from the mirror.
+            sudo dpkg -i ~/packages/*.deb
+          else
+            options=(-o Acquire::Retries=5 -o Acquire::http::Timeout=20)
+            sudo apt-get "${options[@]}" update -qq
+            sudo apt-get "${options[@]}" install -y -qq --no-install-recommends ${PACKAGES}
+            mkdir -p ~/packages
+            cp /var/cache/apt/archives/*.deb ~/packages/
+          fi
+          sudo chmod 666 /dev/kvm
+
+      - name: Install the image on a disk
+        run: |
+          image=$(sudo podman pull -q "oci:${RUNNER_TEMP}/image")
+          sudo podman tag "$image" localhost/porcelain-os:boot-test
+          sudo tests/boot/make-disk.sh localhost/porcelain-os:boot-test "${RUNNER_TEMP}/disk.raw"
+          sudo chmod 666 "${RUNNER_TEMP}/disk.raw"
+
+      - name: Boot it
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          SDL_VIDEODRIVER: x11
+        run: |
+          size=$(du -sb "${RUNNER_TEMP}/image/blobs" | cut -f1)
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            tests/boot/boot_test.py --disk "${RUNNER_TEMP}/disk.raw" --out results --image-bytes "$size"
+
+      - name: Keep the screenshots, the journal and the numbers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boot-test
+          path: |
+            results/*
+            !results/*.sock
+          retention-days: 30
 
   # Joins the per-architecture images into one multi-arch image under every
   # build tag (latest, dates, git SHA), then signs it.
