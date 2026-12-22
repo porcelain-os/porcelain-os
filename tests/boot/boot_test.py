@@ -37,8 +37,8 @@ HERE = Path(__file__).parent
 USER = "tester"
 WIDTH, HEIGHT = 1920, 1080
 BAR_HEIGHT = 30
-# The strip at the bottom that holds the dock (60 px tall, 12 px above the edge).
-DOCK_STRIP = 72
+# The dock's upper edge, from the bottom of the screen (60 px tall, 12 px above the edge).
+DOCK_TOP = 72
 SETTLE_SECONDS = 30
 IDLE_SECONDS = 120
 KERNEL_MESSAGE = "porcelain-boot-test-message"
@@ -208,10 +208,12 @@ def screenshot(vm, to):
     return Image.open(to).convert("RGB")
 
 
-def changed(a, b, box):
-    """The share of a region's pixels that differ between two screenshots."""
-    difference = ImageChops.difference(a.crop(box), b.crop(box)).convert("L").point(lambda v: 255 if v > 8 else 0)
-    return difference.histogram()[255] / (difference.width * difference.height)
+def edge(image, y):
+    """The share of a row's width with an edge at `y`: where the pixels 3 above and 3 below
+    differ. The wallpaper changes much more slowly than that; the edge of a glass panel doesn't."""
+    row = lambda at: image.crop((0, at, image.width, at + 1))
+    difference = ImageChops.difference(row(y - 4), row(y + 3)).convert("L").point(lambda v: 255 if v > 8 else 0)
+    return difference.histogram()[255] / image.width
 
 
 SAMPLE = r"""
@@ -300,20 +302,16 @@ def check_desktop(vm, out, password, measured):
 
     photograph(out / "monitor.png")
 
-    # Both panels are really drawn: their places on screen change when the shell is stopped.
-    with_shell = screenshot(vm, out / "desktop.png")
-    vm.run("pkill -TERM -u 1000 -x porcelain-shell")
-    wait_for("the shell to stop", lambda: not layers(vm) & {"porcelain-bar", "porcelain-dock"}, 10)
-    time.sleep(1)
-    without = screenshot(vm, out / "desktop-without-shell.png")
-    width, height = with_shell.size
-    bar = changed(with_shell, without, (0, 0, width, BAR_HEIGHT))
-    dock = changed(with_shell, without, (0, height - DOCK_STRIP, width, height))
-    log(f"{width}x{height}; drawn: bar {bar:.0%} of its strip, dock {dock:.0%}")
+    # Both panels are really drawn: the bar's lower edge and the dock's upper edge stand out from
+    # the wallpaper. (The shell draws the wallpaper too, so stopping it shows nothing useful.)
+    desktop = screenshot(vm, out / "desktop.png")
+    width, height = desktop.size
+    bar, dock = edge(desktop, BAR_HEIGHT), edge(desktop, height - DOCK_TOP)
+    log(f"{width}x{height}; drawn: bar {bar:.0%} of the width, dock {dock:.0%}")
     if bar < 0.9:
-        raise Failed(f"the bar isn't drawn (it covers {bar:.0%} of the top strip)")
-    if dock < 0.05:
-        raise Failed(f"the dock isn't drawn (it covers {dock:.0%} of the bottom strip)")
+        raise Failed(f"the bar isn't drawn (its edge covers {bar:.0%} of the width)")
+    if not 0.05 < dock < 0.5:
+        raise Failed(f"the dock isn't drawn (its edge covers {dock:.0%} of the width)")
 
 
 def save_logs(vm, out):
