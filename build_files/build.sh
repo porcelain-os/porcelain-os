@@ -69,8 +69,9 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # at run time, so nothing pulls it in and GTK aborts without it.
 # Sound on laptops: Intel's audio DSP (most Intel laptops since about 2019)
 # needs Sound Open Firmware and ALSA's UCM profiles, or the speakers and
-# microphone stay silent. Bluetooth: bluez (the service only starts on
-# machines with a Bluetooth adapter); a pairing menu comes later.
+# microphone stay silent. pipewire is the sound server itself: its add-ons
+# don't require it, so it has to be listed. Bluetooth: bluez (the service only
+# starts on machines with a Bluetooth adapter); a pairing menu comes later.
 # Passwords: gnome-keyring is the one Secret Service, and gnome-keyring-pam
 # unlocks it with the login password (greetd's PAM file already calls it).
 dnf5 -y install --setopt=install_weak_deps=False \
@@ -83,7 +84,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring gnome-keyring-pam \
-  pipewire-pulseaudio pipewire-alsa wireplumber \
+  pipewire pipewire-pulseaudio pipewire-alsa wireplumber \
   mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
   brightnessctl playerctl xdg-user-dirs xdg-utils dconf
 

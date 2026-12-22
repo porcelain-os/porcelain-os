@@ -173,6 +173,14 @@ ostree-rechunk $target_image=image_name $tag=default_tag:
 
     GRAPHROOT="$(podman info --format '{{ '{{.Store.GraphRoot}}' }}')"
 
+    # The rechunked image starts without labels, so pass them on. bootc reads the
+    # version from them, and bootupd can't update the bootloader without one.
+    LABELS=()
+    while IFS= read -r label; do
+        LABELS+=("--label" "${label}")
+    done < <(podman inspect "${target_image}:${tag}" \
+      | jq -r '.[0].Labels | to_entries[] | select(.key | test("^(ostree|containers)\\.") | not) | "\(.key)=\(.value)"')
+
     podman run --rm --pull=never --privileged \
       --mount=type=image,src="${target_image}:${tag}",target=/rpm-ostree \
       --mount=type=bind,src=${GRAPHROOT},target=/run/host-container-storage,rw \
@@ -183,6 +191,7 @@ ostree-rechunk $target_image=image_name $tag=default_tag:
       --max-layers 127 \
       --format-version=2 \
       --bootc \
+      "${LABELS[@]}" \
       --rootfs /rpm-ostree \
       --output "containers-storage:[overlay@/run/host-container-storage+/run/rpm-ostree-storage]localhost/${target_image}:${tag}"
 
