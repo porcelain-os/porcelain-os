@@ -12,6 +12,8 @@ set -ouex pipefail
 #   clevis-*            network-bound disk unlocking for servers
 #   nfs-utils           NFS network drives
 #   openssh-server      remote logins; a desktop shouldn't accept them
+#   console-login-helper-messages-*  server login notices, such as the list of
+#                       failed services at the top of every new Terminal
 dnf5 -y remove \
   'qemu-user-static*' \
   sos python3-boto3 python3-botocore python3-s3transfer \
@@ -19,7 +21,8 @@ dnf5 -y remove \
   'sssd*' \
   'clevis*' \
   nfs-utils \
-  openssh-server
+  openssh-server \
+  'console-login-helper-messages*'
 
 ### Compositor: Porcelain's niri (github.com/porcelain-os/niri)
 # Our fork of niri: floating windows by default, title bars for apps that
@@ -121,6 +124,12 @@ systemctl disable rpm-ostree-countme.timer
 systemctl disable avahi-daemon.service avahi-daemon.socket \
   mdmonitor.service raid-check.timer lvm2-monitor.service \
   systemd-homed.service systemd-homed-activate.service
+
+# systemd-remount-fs applies /etc/fstab's options for / to the running system. Here
+# / is a read-only composefs overlay, which refuses the btrfs options that the
+# installer writes there, so the service failed at every boot. The real disk gets
+# its options from the kernel command line.
+systemctl mask systemd-remount-fs.service
 
 # One password store: xdg-desktop-portal-gnome pulls in oo7 (a second
 # Secret Service), but gnome-keyring is the one in use (niri's portal config
