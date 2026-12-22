@@ -30,12 +30,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-9
-NIRI_NVR=niri-26.04-9.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-10
+NIRI_NVR=niri-26.04-10.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=e3e97fd92e6643fea617129b18a9dec1b1b9d72ccf939569dc1858abb3611d32 ;;
-  aarch64) NIRI_SHA256=bc657c8ee748a42b39dcc4df57fdcd0e1aa756b5143634aec0cb246d10f8572e ;;
+  x86_64)  NIRI_SHA256=cf9b13834843a17791bc245956f397b5177932abbd63e8dbe5d2dffd4b6cc791 ;;
+  aarch64) NIRI_SHA256=bc0daaa4a3fc6081199780bee4d7a2b46d266950f6f6c9d9aa643f9ddb91131c ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -43,17 +43,17 @@ curl -fsSL --retry 3 -o "$NIRI_RPM" \
   "https://github.com/porcelain-os/niri/releases/download/$NIRI_RELEASE/$NIRI_NVR.$ARCH.rpm"
 echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 
-### Shell: the Porcelain top bar (github.com/porcelain-os/shell)
-# Our layer-shell clients, written in Rust: the top bar and the dock
-# (porcelain-shell, one process) and Settings (porcelain-settings). Its CI builds the
+### Shell: the wallpaper, top bar and dock (github.com/porcelain-os/shell)
+# Our layer-shell clients, written in Rust: the wallpaper, the top bar and the
+# dock (porcelain-shell, one process) and Settings (porcelain-settings). Its CI builds the
 # RPM and publishes it as a release; we pin the release and check its SHA256
 # (from the release's SHA256SUMS). The RPM pulls in upower for the battery
 # status and gnome-text-editor, which opens the settings file.
-SHELL_RELEASE=v0.7.1-1
-SHELL_NVR=porcelain-shell-0.7.1-1.fc45
+SHELL_RELEASE=v0.8.0-1
+SHELL_NVR=porcelain-shell-0.8.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=e395d884e7c33fc4b9f6faed3d160da183a8dd97646ee7c1bb1a7d2a0732a724 ;;
-  aarch64) SHELL_SHA256=794952957ea8edf393241c9adccdacabf1ca07e4fed6cdc1e4628a2139540e3b ;;
+  x86_64)  SHELL_SHA256=dd9d24b7c59d1586776ca6348c369d0dd701eead1349b24957154878943c4775 ;;
+  aarch64) SHELL_SHA256=e6944daaa07e0a27a343b949e9a2f6ebe0ff9518d43aa8ad7a2ba81a669d461e ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -83,7 +83,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware \
   alsa-sof-firmware alsa-ucm bluez \
   greetd tuigreet \
-  swaybg swaylock foot gnome-text-editor \
+  swaylock foot gnome-text-editor \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring gnome-keyring-pam \
