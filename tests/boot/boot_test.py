@@ -5,7 +5,7 @@
 
 It logs in at the real login screen, checks that niri and the shell run with the bar and the
 dock on screen and that no systemd unit failed, then measures memory, idle work, times and
-sizes, and compares them with limits.toml.
+sizes, and compares them with limits.toml. Last, it opens Settings and checks its window.
 
 The image itself is booted unchanged. The test needs a root shell inside: QEMU's command line
 passes one as a systemd credential (see systemd.system-credentials(7)), so it exists only in
@@ -190,6 +190,15 @@ def layers(vm):
         return set()
 
 
+def window(vm, app_id):
+    """The first window of an app, as niri describes it, or None."""
+    reply = vm.run_as_user("niri msg --json windows", check=False)
+    try:
+        return next((window for window in json.loads(reply) if window["app_id"] == app_id), None)
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return None
+
+
 def screen_size(vm):
     [output] = json.loads(vm.run_as_user("niri msg --json outputs")).values()
     return output["logical"]["width"], output["logical"]["height"]
@@ -214,6 +223,13 @@ def edge(image, y):
     row = lambda at: image.crop((0, at, image.width, at + 1))
     difference = ImageChops.difference(row(y - 4), row(y + 3)).convert("L").point(lambda v: 255 if v > 8 else 0)
     return difference.histogram()[255] / image.width
+
+
+def darkened(before, after):
+    """The share of the screen that was light in `before` and is nearly black in `after`."""
+    level = lambda image, test: image.convert("L").point(lambda v: 255 if test(v) else 0)
+    both = ImageChops.darker(level(before, lambda v: v > 90), level(after, lambda v: v < 60))
+    return both.histogram()[255] / (after.width * after.height)
 
 
 SAMPLE = r"""
@@ -312,6 +328,32 @@ def check_desktop(vm, out, password, measured):
         raise Failed(f"the bar isn't drawn (its edge covers {bar:.0%} of the width)")
     if not 0.05 < dock < 0.5:
         raise Failed(f"the dock isn't drawn (its edge covers {dock:.0%} of the width)")
+
+    # After the measurements, so that they are still those of an empty desktop.
+    check_settings(vm, out, desktop, measured)
+
+
+def check_settings(vm, out, desktop, measured):
+    """Settings opens, stays open and draws its first page."""
+    log("opening Settings")
+    # niri starts it, as it does for the dock and the control center.
+    started = time.monotonic()
+    vm.run_as_user("niri msg action spawn -- porcelain-settings")
+    opened = wait_for("the Settings window", lambda: window(vm, "porcelain-settings"), 30)
+    measured["settings_open_s"] = time.monotonic() - started
+    time.sleep(3)
+    still = window(vm, "porcelain-settings")
+    if not still or still["pid"] != opened["pid"]:
+        raise Failed("Settings closed by itself")
+    pss = vm.run(f"awk '/^Pss:/ {{print $2}}' /proc/{opened['pid']}/smaps_rollup")
+    measured["settings_memory_mb"] = float(pss) / 1024
+
+    # The window is drawn: its first page has a picture of the dark desktop, nearly black. The
+    # light wallpaper has nothing like it, and neither does an empty glass window.
+    dark = darkened(desktop, screenshot(vm, out / "settings.png"))
+    log(f"Settings is on screen; its dark picture covers {dark:.2%} of the screen")
+    if dark < 0.005:
+        raise Failed(f"the Settings window is empty (its dark picture covers {dark:.2%} of the screen)")
 
 
 def save_logs(vm, out):
