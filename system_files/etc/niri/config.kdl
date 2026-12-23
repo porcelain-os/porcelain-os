@@ -389,10 +389,12 @@ window-rule {
 // Windows that ask for blur through ext-background-effect get it automatically;
 // we don't force blur on opaque windows (it would cost GPU time for nothing).
 
-// Porcelain: the Terminal (foot) is glass. Its background is white at 55%
-// (/etc/xdg/foot/foot.ini); this blurs what is behind it.
+// Porcelain: the Terminal (foot) and Settings are glass. They draw the tint themselves
+// (the Terminal's is in /etc/xdg/foot/foot.ini); this blurs what is behind them. How much
+// blur and grain comes from porcelain.kdl.
 window-rule {
     match app-id="^foot$"
+    match app-id="^porcelain-settings$"
 
     background-effect {
         blur true

@@ -71,3 +71,13 @@ unit = "s"
 title = "Login to desktop"
 unit = "s"
 # 1.6 to 2.4, for the same reason.
+
+[settings_open_s]
+title = "Settings, start to window"
+unit = "s"
+# Depends on the runner's processor and disk.
+
+[settings_memory_mb]
+title = "Settings memory while open (Pss)"
+unit = "MiB"
+# Includes the software renderer. Nothing is left once the window is closed.
