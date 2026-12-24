@@ -106,7 +106,7 @@ jobs:
             -v "$(dirname "${ISO}"):/out" \
             quay.io/fedora/fedora:45 \
             bash -c "dnf5 -y -q install xorriso isomd5sum cpio gzip mtools redhat-display-fonts \
-              && bash /installer/brand-iso.sh /out/$(basename "${ISO}") /installer/product"
+              && bash /installer/brand-iso.sh /out/$(basename "${ISO}") /installer/product $(cat system_files/usr/share/porcelain/version)"
 
       # x86 only: the arm64 runners have no KVM.
       - name: Start the installer from a USB stick (x86 ISO only)
