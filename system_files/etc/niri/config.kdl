@@ -423,7 +423,7 @@ binds {
     // shows a list of important hotkeys.
     Mod+Shift+Slash { show-hotkey-overlay; }
 
-    // Suggested binds for running programs: terminal, app launcher, screen locker.
+    // Suggested binds for running programs: terminal, app launcher.
     // Porcelain: foot, named Terminal, is the terminal for now (a developer aid
     // until our own apps exist).
     // Porcelain: repeat=false, so holding a shortcut opens one app, not one
@@ -431,7 +431,6 @@ binds {
     Mod+T repeat=false hotkey-overlay-title="Open the Terminal" { spawn "foot"; }
     // Porcelain: app search lives in the dock's search field.
     Mod+D repeat=false hotkey-overlay-title="Search Apps" { spawn "porcelain-shell" "--search"; }
-    Super+Alt+L repeat=false hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
     // Note: the entire command goes as a single argument. It's passed verbatim to `sh -c`.
