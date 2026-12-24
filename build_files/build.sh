@@ -149,17 +149,23 @@ niri validate -c /etc/niri/config.kdl
 porcelain-shell --version
 
 ### Porcelain OS branding
-# Users see NAME/PRETTY_NAME (About screens, boot menu) and LOGO.
-# ID stays "fedora" on purpose: tools and package scripts rely on it.
+# Users see NAME/PRETTY_NAME (boot menu), IMAGE_VERSION (Settings, About) and LOGO.
+# ID and VERSION_ID stay Fedora's on purpose: dnf, the disk image builder and
+# package scripts rely on them.
 OSR=/usr/lib/os-release
+VERSION=$(cat /usr/share/porcelain/version)
+[[ $VERSION =~ ^[0-9]+(\.[0-9]+)+$ ]]
 sed -i \
   -e 's|^NAME=.*|NAME="Porcelain OS"|' \
-  -e 's|^PRETTY_NAME=.*|PRETTY_NAME="Porcelain OS"|' \
+  -e 's|^PRETTY_NAME=.*|PRETTY_NAME="Porcelain OS '"$VERSION"'"|' \
+  -e 's|^VERSION=.*|VERSION="'"$VERSION"'"|' \
+  -e '/^IMAGE_VERSION=/d' \
   -e 's|^HOME_URL=.*|HOME_URL="https://github.com/porcelain-os/porcelain-os"|' \
   -e 's|^SUPPORT_URL=.*|SUPPORT_URL="https://github.com/porcelain-os/porcelain-os/issues"|' \
   -e 's|^BUG_REPORT_URL=.*|BUG_REPORT_URL="https://github.com/porcelain-os/porcelain-os/issues"|' \
   -e 's|^LOGO=.*|LOGO=porcelain-logo|' \
   "$OSR"
+echo "IMAGE_VERSION=\"$VERSION\"" >> "$OSR"
 grep -q '^LOGO=' "$OSR" || echo 'LOGO=porcelain-logo' >> "$OSR"
 grep -q '^DEFAULT_HOSTNAME=' "$OSR" \
   && sed -i 's|^DEFAULT_HOSTNAME=.*|DEFAULT_HOSTNAME="porcelain"|' "$OSR" \
@@ -173,7 +179,7 @@ fi
 ### Build info
 mkdir -p /usr/share/porcelain
 cat > /usr/share/porcelain/release <<INFO
-Porcelain OS
+Porcelain OS $VERSION
 Base: Fedora bootc 45
 Built: $(date -u +%Y-%m-%dT%H:%MZ)
 INFO

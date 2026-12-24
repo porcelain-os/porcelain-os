@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rebrand an installer ISO made by bootc-image-builder, in place.
-#   brand-iso.sh <install.iso> <product dir>
+#   brand-iso.sh <install.iso> <product dir> <version>
 #
 # 1. Packs <product dir> (our Anaconda look and settings) plus the Red Hat
 #    Display fonts into images/product.img, which Anaconda overlays at boot.
@@ -10,7 +10,9 @@
 #    the copies inside the EFI boot images. x86 ISOs have two of those: the
 #    file /images/efiboot.img, and a hidden one in its own partition, which is
 #    what a PC starts from a USB stick.
-# 3. Re-implants the media checksum so "Test this media" keeps working.
+# 3. Shows our version instead of Fedora's in the boot menu ("Install Porcelain
+#    OS 0.1") and in the installer's title, which it reads from /.buildstamp.
+# 4. Re-implants the media checksum so "Test this media" keeps working.
 #
 # Runs in a Fedora container that has: xorriso isomd5sum cpio gzip mtools
 # redhat-display-fonts.
@@ -18,6 +20,7 @@ set -euo pipefail
 
 ISO=$(realpath "$1")
 PRODUCT=$(realpath "$2")
+VERSION=$3
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 
@@ -27,14 +30,19 @@ NEW="PorcelainOS-${ARCH:-installer}"
 echo "Volume label: ${OLD} -> ${NEW}"
 [ -n "$OLD" ] || { echo "Could not read the volume label" >&2; exit 1; }
 
-# Update the label in every .cfg inside a FAT image. Sets changed=1 if it did.
+# Put our label and version into a boot config.
+rebrand() {
+  sed -i -E -e "s/${OLD}/${NEW}/g" -e "s/Porcelain OS [0-9][0-9.]*/Porcelain OS ${VERSION}/g" "$1"
+}
+
+# Rebrand every .cfg inside a FAT image. Sets changed=1 if it did.
 patch_fat() {
   local img=$1 name=$2 f
   changed=0
   while read -r f; do
     mcopy -n -o -i "$img" "::$f" "$W/fatcfg"
     if grep -q "$OLD" "$W/fatcfg"; then
-      sed -i "s/${OLD}/${NEW}/g" "$W/fatcfg"
+      rebrand "$W/fatcfg"
       mcopy -o -i "$img" "$W/fatcfg" "::$f"
       echo "== updated ${name}:${f}"
       changed=1
@@ -47,6 +55,13 @@ cp -a "$PRODUCT" "$W/product"
 mkdir -p "$W/product/usr/share/fonts/porcelain"
 cp /usr/share/fonts/redhat/RedHatDisplay-{Light,Regular,Medium,SemiBold}.otf \
   "$W/product/usr/share/fonts/porcelain/"
+cat > "$W/product/.buildstamp" <<STAMP
+[Main]
+Product=Porcelain OS
+Version=${VERSION}
+BugURL=https://github.com/porcelain-os/porcelain-os/issues
+IsFinal=True
+STAMP
 (cd "$W/product" && find . -print0 | cpio --null -o -H newc --quiet) | gzip -9 > "$W/product.img"
 MAPS=(-map "$W/product.img" /images/product.img)
 
@@ -59,7 +74,7 @@ for cfg in "${CFGS[@]}"; do
   xorriso -osirrox on -indev "$ISO" -extract "$cfg" "$local_copy" 2>/dev/null
   chmod u+w "$local_copy"
   if grep -q "$OLD" "$local_copy"; then
-    sed -i "s/${OLD}/${NEW}/g" "$local_copy"
+    rebrand "$local_copy"
     MAPS+=(-map "$local_copy" "$cfg")
     echo "== updated ${cfg}"
     cat "$local_copy"
@@ -98,6 +113,10 @@ read_efi "$W/efi-check.img"
 mcopy -n -o -i "$W/efi-check.img" ::/EFI/BOOT/grub.cfg "$W/fatcfg"
 if grep -q "$OLD" "$W/fatcfg" || ! grep -q "$NEW" "$W/fatcfg"; then
   echo "The UEFI boot menu doesn't look for ${NEW}" >&2
+  exit 1
+fi
+if ! grep -qF "'Install Porcelain OS ${VERSION}'" "$W/fatcfg"; then
+  echo "The UEFI boot menu doesn't say Porcelain OS ${VERSION}" >&2
   exit 1
 fi
 
