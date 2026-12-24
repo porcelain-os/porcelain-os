@@ -77,6 +77,7 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # starts on machines with a Bluetooth adapter); a pairing menu comes later.
 # Passwords: gnome-keyring is the one Secret Service, and gnome-keyring-pam
 # unlocks it with the login password (greetd's PAM file already calls it).
+# git-core: git without its Perl parts (27 MB, one package; all of git is 65).
 dnf5 -y install --setopt=install_weak_deps=False \
   "$NIRI_RPM" "$SHELL_RPM" xwayland-satellite \
   NetworkManager-wifi wpa_supplicant \
@@ -89,7 +90,8 @@ dnf5 -y install --setopt=install_weak_deps=False \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring gnome-keyring-pam \
   pipewire pipewire-pulseaudio pipewire-alsa wireplumber \
   mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
-  brightnessctl playerctl xdg-user-dirs xdg-utils dconf
+  brightnessctl playerctl xdg-user-dirs xdg-utils dconf \
+  git-core
 
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
@@ -109,6 +111,11 @@ done
 if command -v gtk-update-icon-cache >/dev/null; then
   gtk-update-icon-cache -f /usr/share/icons/hicolor
 fi
+
+# No speech the first time someone uses sudo. Written here, because sudo wants rights that git
+# doesn't keep.
+install -m 0440 /dev/stdin /etc/sudoers.d/10-porcelain <<< 'Defaults lecture = never'
+visudo -c
 
 # Boot to the greetd login screen.
 systemctl enable greetd.service
