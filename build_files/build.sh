@@ -30,12 +30,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-12
-NIRI_NVR=niri-26.04-12.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-13
+NIRI_NVR=niri-26.04-13.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=309804ccd00290190a3b9a4ae88b84b3ab7620ba59c7af260510cfdf8c582366 ;;
-  aarch64) NIRI_SHA256=e8b2123593b16a36f5728a81636d4b40b1eccce34ca49e12775d8160f146eaec ;;
+  x86_64)  NIRI_SHA256=929ad2a64356aa6b9890177a214a0cbafb77ebd8eceda556e49d2c302789dfac ;;
+  aarch64) NIRI_SHA256=be9ce979162996d5c4809e08d99dad43f9ee7f8d07c96b7a8905aa783af4bccf ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -49,11 +49,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # RPM and publishes it as a release; we pin the release and check its SHA256
 # (from the release's SHA256SUMS). The RPM pulls in upower for the battery
 # status.
-SHELL_RELEASE=v0.11.0-1
-SHELL_NVR=porcelain-shell-0.11.0-1.fc45
+SHELL_RELEASE=v0.12.0-1
+SHELL_NVR=porcelain-shell-0.12.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=34349728fe77a5be0c07240fc2a7793681496fa481841d2ccad6173fead559d7 ;;
-  aarch64) SHELL_SHA256=d00b0a437382adb974deab10abeeac880b25f22fc8d715878a1bc2f6f9a73119 ;;
+  x86_64)  SHELL_SHA256=6541b3085d3228d7a9315783ea3d5410f5f1ed5647aff1dc8127f4d552248b0c ;;
+  aarch64) SHELL_SHA256=2e438afb7ad335e52407d0f451415e3e6251dfcfee8902885d59bec28fd5dd34 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -83,7 +83,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware \
   alsa-sof-firmware alsa-ucm bluez \
   greetd tuigreet \
-  swaylock foot gnome-text-editor \
+  foot gnome-text-editor \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring gnome-keyring-pam \
