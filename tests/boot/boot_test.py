@@ -5,7 +5,8 @@
 
 It logs in at the real login screen, checks that niri and the shell run with the bar and the
 dock on screen and that no systemd unit failed, then measures memory, idle work, times and
-sizes, and compares them with limits.toml. Last, it opens Settings and checks its window.
+sizes, and compares them with limits.toml. Last, it opens Settings and checks its window, and
+tries git and sudo.
 
 The image itself is booted unchanged. The test needs a root shell inside: QEMU's command line
 passes one as a systemd credential (see systemd.system-credentials(7)), so it exists only in
@@ -331,6 +332,7 @@ def check_desktop(vm, out, password, measured):
 
     # After the measurements, so that they are still those of an empty desktop.
     check_settings(vm, out, desktop, measured)
+    check_terminal(vm)
 
 
 def check_settings(vm, out, desktop, measured):
@@ -354,6 +356,18 @@ def check_settings(vm, out, desktop, measured):
     log(f"Settings is on screen; its dark picture covers {dark:.2%} of the screen")
     if dark < 0.005:
         raise Failed(f"the Settings window is empty (its dark picture covers {dark:.2%} of the screen)")
+
+
+def check_terminal(vm):
+    """git is there, and sudo asks for the password without a speech."""
+    made = vm.run_as_user("cd $(mktemp -d) && git init -q . && git -c user.name=a -c user.email=a@example.com "
+                          "commit -q --allow-empty -m first && git log --format=%s", check=False)
+    if made != "first":
+        raise Failed(f"git doesn't work: {made[-300:]}")
+    said = vm.run_as_user("echo wrong | sudo -S -p 'Password: ' true 2>&1", check=False)
+    if not said.startswith("Password: ") or "lecture" in said.lower() or "privacy" in said.lower():
+        raise Failed(f"sudo says more than it should: {said[:300]!r}")
+    log("git and sudo are right")
 
 
 def save_logs(vm, out):
