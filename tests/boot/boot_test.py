@@ -332,6 +332,7 @@ def check_desktop(vm, out, password, measured):
 
     # After the measurements, so that they are still those of an empty desktop.
     check_settings(vm, out, desktop, measured)
+    check_files(vm, out, measured)
     check_terminal(vm)
 
 
@@ -356,6 +357,22 @@ def check_settings(vm, out, desktop, measured):
     log(f"Settings is on screen; its dark picture covers {dark:.2%} of the screen")
     if dark < 0.005:
         raise Failed(f"the Settings window is empty (its dark picture covers {dark:.2%} of the screen)")
+
+
+def check_files(vm, out, measured):
+    """Files opens the home folder and stays open. What it draws is tested in the shell repo."""
+    log("opening Files")
+    started = time.monotonic()
+    vm.run_as_user("niri msg action spawn -- porcelain-files")
+    opened = wait_for("the Files window", lambda: window(vm, "porcelain-files"), 30)
+    measured["files_open_s"] = time.monotonic() - started
+    time.sleep(3)
+    still = window(vm, "porcelain-files")
+    if not still or still["pid"] != opened["pid"]:
+        raise Failed("Files closed by itself")
+    pss = vm.run(f"awk '/^Pss:/ {{print $2}}' /proc/{opened['pid']}/smaps_rollup")
+    measured["files_memory_mb"] = float(pss) / 1024
+    screenshot(vm, out / "files.png")
 
 
 def check_terminal(vm):

@@ -45,15 +45,15 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 
 ### Shell: the wallpaper, top bar and dock (github.com/porcelain-os/shell)
 # Our layer-shell clients, written in Rust: the wallpaper, the top bar and the
-# dock (porcelain-shell, one process) and Settings (porcelain-settings). Its CI builds the
+# dock (porcelain-shell, one process), Settings (porcelain-settings) and Files (porcelain-files). Its CI builds the
 # RPM and publishes it as a release; we pin the release and check its SHA256
 # (from the release's SHA256SUMS). The RPM pulls in upower for the battery
 # status.
-SHELL_RELEASE=v0.13.0-1
-SHELL_NVR=porcelain-shell-0.13.0-1.fc45
+SHELL_RELEASE=v0.14.0-1
+SHELL_NVR=porcelain-shell-0.14.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=f804cd13c6d483b3e96f14f099de5fa59b4b91b3d4f779fa5fd7694ee7e457c1 ;;
-  aarch64) SHELL_SHA256=ee827cb0695f08f0d99c6e54b59a38fbdf06992faaae96aebd00a2f94eaea754 ;;
+  x86_64)  SHELL_SHA256=20195f122afbdb3bfaae5885b3f872112d11071d1d7a61474009666c0b23daec ;;
+  aarch64) SHELL_SHA256=a093f82af14a6fb50d32995f38b7489fb8c7954e9d744684eb245879c71b0f87 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \

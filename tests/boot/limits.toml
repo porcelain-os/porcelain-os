@@ -81,3 +81,13 @@ unit = "s"
 title = "Settings memory while open (Pss)"
 unit = "MiB"
 # Includes the software renderer. Nothing is left once the window is closed.
+
+[files_open_s]
+title = "Files, start to window"
+unit = "s"
+# Depends on the runner's processor and disk.
+
+[files_memory_mb]
+title = "Files memory while open (Pss)"
+unit = "MiB"
+# Includes the software renderer. Nothing is left once the window is closed.
