@@ -30,12 +30,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-13
-NIRI_NVR=niri-26.04-13.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-14
+NIRI_NVR=niri-26.04-14.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=929ad2a64356aa6b9890177a214a0cbafb77ebd8eceda556e49d2c302789dfac ;;
-  aarch64) NIRI_SHA256=be9ce979162996d5c4809e08d99dad43f9ee7f8d07c96b7a8905aa783af4bccf ;;
+  x86_64)  NIRI_SHA256=91b3e601c1e03cd60219cfd8449ac6a51b42dd7020549c0e68bc367e84e74b46 ;;
+  aarch64) NIRI_SHA256=cb73cc664cecc36bb2ce9c1e8cbac66facee89687c2e61d5956dc6433477137b ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -49,11 +49,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # RPM and publishes it as a release; we pin the release and check its SHA256
 # (from the release's SHA256SUMS). The RPM pulls in upower for the battery
 # status.
-SHELL_RELEASE=v0.12.0-1
-SHELL_NVR=porcelain-shell-0.12.0-1.fc45
+SHELL_RELEASE=v0.13.0-1
+SHELL_NVR=porcelain-shell-0.13.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=6541b3085d3228d7a9315783ea3d5410f5f1ed5647aff1dc8127f4d552248b0c ;;
-  aarch64) SHELL_SHA256=2e438afb7ad335e52407d0f451415e3e6251dfcfee8902885d59bec28fd5dd34 ;;
+  x86_64)  SHELL_SHA256=f804cd13c6d483b3e96f14f099de5fa59b4b91b3d4f779fa5fd7694ee7e457c1 ;;
+  aarch64) SHELL_SHA256=ee827cb0695f08f0d99c6e54b59a38fbdf06992faaae96aebd00a2f94eaea754 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -77,6 +77,7 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # starts on machines with a Bluetooth adapter); a pairing menu comes later.
 # Passwords: gnome-keyring is the one Secret Service, and gnome-keyring-pam
 # unlocks it with the login password (greetd's PAM file already calls it).
+# git-core: git without its Perl parts (27 MB, one package; all of git is 65).
 dnf5 -y install --setopt=install_weak_deps=False \
   "$NIRI_RPM" "$SHELL_RPM" xwayland-satellite \
   NetworkManager-wifi wpa_supplicant \
@@ -89,7 +90,8 @@ dnf5 -y install --setopt=install_weak_deps=False \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring gnome-keyring-pam \
   pipewire pipewire-pulseaudio pipewire-alsa wireplumber \
   mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
-  brightnessctl playerctl xdg-user-dirs xdg-utils dconf
+  brightnessctl playerctl xdg-user-dirs xdg-utils dconf \
+  git-core
 
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
@@ -109,6 +111,11 @@ done
 if command -v gtk-update-icon-cache >/dev/null; then
   gtk-update-icon-cache -f /usr/share/icons/hicolor
 fi
+
+# No speech the first time someone uses sudo. Written here, because sudo wants rights that git
+# doesn't keep.
+install -m 0440 /dev/stdin /etc/sudoers.d/10-porcelain <<< 'Defaults lecture = never'
+visudo -c
 
 # Boot to the greetd login screen.
 systemctl enable greetd.service
