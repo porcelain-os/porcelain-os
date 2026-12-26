@@ -150,6 +150,12 @@ systemctl --global enable porcelain-shell.service
 # Compile the GTK defaults in /etc/dconf/db/local.d.
 dconf update
 
+# The window that asks for the password hands it to polkit's own small service, instead of a
+# program that anyone can start as root.
+systemctl enable polkit-agent-helper.socket
+# niri knows that window by its group. The build fails if that got lost on the way.
+[ "$(stat -c '%a %u %g' /usr/libexec/porcelain-password)" = "2755 0 780" ]
+
 # Fail the build if the niri config doesn't parse.
 niri validate -c /etc/niri/config.kdl
 # The shell that its service starts must be installed.
