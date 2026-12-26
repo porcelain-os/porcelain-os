@@ -12,6 +12,10 @@ set -ouex pipefail
 #   clevis-*            network-bound disk unlocking for servers
 #   nfs-utils           NFS network drives
 #   openssh-server      remote logins; a desktop shouldn't accept them
+#   adcli, samba-*      company logins again, and the Windows network libraries
+#                       that only they used
+#   kdump-utils, kexec-tools, makedumpfile  crash dumps for servers
+#   stalld, NetworkManager-cloud-setup, WALinuxAgent-udev  servers in a cloud
 #   console-login-helper-messages-*  server login notices, such as the list of
 #                       failed services at the top of every new Terminal
 dnf5 -y remove \
@@ -22,6 +26,9 @@ dnf5 -y remove \
   'clevis*' \
   nfs-utils \
   openssh-server \
+  adcli libsmbclient samba-client-libs samba-core-libs samba-ndr-libs samba-common \
+  kdump-utils kexec-tools makedumpfile \
+  stalld NetworkManager-cloud-setup WALinuxAgent-udev \
   'console-login-helper-messages*'
 
 ### Compositor: Porcelain's niri (github.com/porcelain-os/niri)
