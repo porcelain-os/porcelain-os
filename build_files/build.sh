@@ -87,6 +87,7 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # Without Cisco's repository: libheif would bring its H.264 library along, whose
 # terms only cover copies that people download from Cisco themselves. Fedora's
 # empty stand-in (noopenh264) takes its place.
+# flatpak: downloads the Viewer's video decoder from Flathub, for the person who asks.
 # git-core: git without its Perl parts (27 MB, one package; all of git is 65).
 dnf5 -y install --setopt=install_weak_deps=False \
   --disablerepo=fedora-cisco-openh264 \
@@ -102,6 +103,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   pipewire pipewire-pulseaudio pipewire-alsa wireplumber \
   mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
   brightnessctl playerctl xdg-user-dirs xdg-utils dconf \
+  flatpak \
   git-core
 rpm -q noopenh264
 
@@ -152,6 +154,8 @@ systemctl disable avahi-daemon.service avahi-daemon.socket \
 # flatpak is here for one thing: the Viewer downloads its video decoder from Flathub with it, for the
 # person who asks. Fedora's service would add Fedora's own shop to every computer.
 systemctl mask flatpak-add-fedora-repos.service
+# It brings this along to ask about parental controls. It starts when it's asked, not with the computer.
+systemctl disable accounts-daemon.service
 
 # systemd-remount-fs applies /etc/fstab's options for / to the running system. Here
 # / is a read-only composefs overlay, which refuses the btrfs options that the
