@@ -52,8 +52,8 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 
 ### Shell: the wallpaper, top bar and dock (github.com/porcelain-os/shell)
 # Written in Rust: the wallpaper, the top bar and the dock (porcelain-shell, one
-# process), Settings (porcelain-settings), Files with Disks (porcelain-files)
-# and the Terminal's own commands. Its CI builds the RPM and publishes it as a
+# process), Settings (porcelain-settings), Files with Disks and the Text Editor
+# (porcelain-files), and the Terminal's own commands. Its CI builds the RPM and publishes it as a
 # release; we pin the release and check its SHA256 (from the release's
 # SHA256SUMS). The RPM pulls in upower for the battery status.
 SHELL_RELEASE=v0.16.0-1
@@ -74,9 +74,9 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # package (alacritty, waybar, file indexers, codecs...). We list what we use.
 # Wi-Fi: NetworkManager's Wi-Fi plugin and wpa_supplicant, plus Intel's Wi-Fi
 # firmware (only recommended by linux-firmware, so otherwise left out).
-# libglvnd-gles: OpenGL ES (libGLESv2.so.2). GTK apps (Text Editor) need it on
-# GPUs that only offer OpenGL ES, such as UTM's virtio-gpu; libepoxy loads it
-# at run time, so nothing pulls it in and GTK aborts without it.
+# libglvnd-gles: OpenGL ES (libGLESv2.so.2). GTK windows (the one that picks a
+# file) need it on GPUs that only offer OpenGL ES, such as UTM's virtio-gpu;
+# libepoxy loads it at run time, so nothing pulls it in and GTK aborts without it.
 # Sound on laptops: Intel's audio DSP (most Intel laptops since about 2019)
 # needs Sound Open Firmware and ALSA's UCM profiles, or the speakers and
 # microphone stay silent. pipewire is the sound server itself: its add-ons
@@ -84,14 +84,18 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # starts on machines with a Bluetooth adapter); a pairing menu comes later.
 # Passwords: gnome-keyring is the one Secret Service, and gnome-keyring-pam
 # unlocks it with the login password (greetd's PAM file already calls it).
+# Without Cisco's repository: libheif would bring its H.264 library along, whose
+# terms only cover copies that people download from Cisco themselves. Fedora's
+# empty stand-in (noopenh264) takes its place.
 # git-core: git without its Perl parts (27 MB, one package; all of git is 65).
 dnf5 -y install --setopt=install_weak_deps=False \
+  --disablerepo=fedora-cisco-openh264 \
   "$NIRI_RPM" "$SHELL_RPM" xwayland-satellite \
   NetworkManager-wifi wpa_supplicant \
   iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware \
   alsa-sof-firmware alsa-ucm bluez \
   greetd tuigreet \
-  foot gnome-text-editor \
+  foot \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
   xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring gnome-keyring-pam \
@@ -99,6 +103,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
   brightnessctl playerctl xdg-user-dirs xdg-utils dconf \
   git-core
+rpm -q noopenh264
 
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /

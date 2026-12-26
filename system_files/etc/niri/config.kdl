@@ -389,7 +389,7 @@ window-rule {
 // Windows that ask for blur through ext-background-effect get it automatically;
 // we don't force blur on opaque windows (it would cost GPU time for nothing).
 
-// Porcelain: the Terminal (foot), Settings and Files are glass. They draw the tint themselves
+// Porcelain: the Terminal (foot), Settings, Files, Disks and the Text Editor are glass. They draw the tint themselves
 // (the Terminal's is in /etc/xdg/foot/foot.ini); this blurs what is behind them. How much
 // blur and grain comes from porcelain.kdl.
 window-rule {
@@ -397,6 +397,7 @@ window-rule {
     match app-id="^porcelain-settings$"
     match app-id="^porcelain-files$"
     match app-id="^porcelain-disks$"
+    match app-id="^porcelain-text-editor$"
 
     background-effect {
         blur true
