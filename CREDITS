@@ -1,9 +1,9 @@
 // Everyone and everything Porcelain OS is made with. Settings, About, Credits shows this file.
 
 # Built on
-Fedora Linux: The system Porcelain is built on
-Niri: The window system ours grew from
-Slint: Draws Porcelain's apps
+Fedora Linux: Base system
+Niri: Window Compositor
+Slint: App interface toolkit
 
 # People
 SiimonWith2is: Founder
