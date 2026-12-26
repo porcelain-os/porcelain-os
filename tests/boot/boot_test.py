@@ -5,8 +5,8 @@
 
 It logs in at the real login screen, checks that niri and the shell run with the bar and the
 dock on screen and that no systemd unit failed, then measures memory, idle work, times and
-sizes, and compares them with limits.toml. Last, it opens Settings and checks its window, and
-tries git and sudo.
+sizes, and compares them with limits.toml. Last, it opens Settings and checks its window, tries
+git and sudo, and gives the password for the sudo mode of Files and uses it.
 
 The image itself is booted unchanged. The test needs a root shell inside: QEMU's command line
 passes one as a systemd credential (see systemd.system-credentials(7)), so it exists only in
@@ -25,6 +25,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import socket
 import subprocess
 import sys
@@ -334,6 +335,7 @@ def check_desktop(vm, out, password, measured):
     check_settings(vm, out, desktop, measured)
     check_files(vm, out, measured)
     check_terminal(vm)
+    check_sudo_mode(vm, out, password)
 
 
 def check_settings(vm, out, desktop, measured):
@@ -385,6 +387,80 @@ def check_terminal(vm):
     if not said.startswith("Password: ") or "lecture" in said.lower() or "privacy" in said.lower():
         raise Failed(f"sudo says more than it should: {said[:300]!r}")
     log("git and sudo are right")
+
+
+# Asks the helper behind the sudo mode of Files for one thing, as Files does: one line of JSON each
+# way. The last line is the answer.
+ASK_HELPER = r"""
+import json, os, socket, sys
+def thing(path):
+    about = os.lstat(path)
+    return {"path": path, "id": {"device": about.st_dev, "number": about.st_ino}}
+ask = eval(sys.argv[1])
+to = socket.socket(socket.AF_UNIX)
+to.connect("/run/porcelain-files-helper.socket")
+to.sendall(json.dumps(ask).encode() + b"\n")
+print([line for line in to.makefile()][-1])
+"""
+
+
+def ask_helper(vm, ask):
+    return json.loads(vm.run_as_user(f"python3 ~/ask.py {shlex.quote(ask)}", timeout=20))
+
+
+def check_sudo_mode(vm, out, password):
+    """Only an administrator can use the sudo mode of Files, after the password window. What it
+    moves into the system gets the label that SELinux wants there, or services couldn't read it."""
+    group = vm.run("getent group 780 | cut -d: -f1", check=False)
+    if group != "porcelain-password":
+        raise Failed(f"group 780 is {group or 'missing'}, not porcelain-password")
+    if vm.run("cat /proc/sys/kernel/yama/ptrace_scope") != "1":
+        raise Failed("programs can look into each other (ptrace_scope)")
+    if vm.run("journalctl -b --no-pager -o cat | grep \"password window won't be protected\"", check=False):
+        raise Failed("niri doesn't protect the password window")
+
+    encoded = base64.b64encode(ASK_HELPER.encode()).decode()
+    vm.run_as_user(f"echo {encoded} | base64 -d > ~/ask.py; echo hello > ~/boot-test.conf")
+    move = f'{{"Do": {{"Move": {{"from": [thing("/var/home/{USER}/boot-test.conf")], "into": "/etc"}}}}}}'
+    if (said := ask_helper(vm, '"State"')) != {"State": {"allowed": False, "administrator": False}}:
+        raise Failed(f"sudo mode for someone who isn't an administrator: {said}")
+    if (said := ask_helper(vm, move)) != {"Refused": "NotAnAdministrator"}:
+        raise Failed(f"sudo mode moved a file for someone who may not: {said}")
+    vm.run(f"usermod -aG wheel {USER}")
+    if (said := ask_helper(vm, move)) != {"Refused": "NotAllowed"}:
+        raise Failed(f"sudo mode moved a file before the password was given: {said}")
+
+    log("opening the password window")
+    answer = f"/var/home/{USER}/answer"
+    # niri starts it, so it belongs to the session that has the window.
+    vm.run_as_user(f"niri msg action spawn -- sh -c 'python3 ~/ask.py \\\"Allow\\\" > {answer} 2>&1'")
+    wait_for("the password window", lambda: "porcelain-password" in layers(vm), 15)
+    time.sleep(1.5)
+    photograph(out / "password.png")
+    vm.type("wrong\n")
+    time.sleep(5)
+    photograph(out / "password-wrong.png")
+    if "porcelain-password" not in layers(vm) or vm.run(f"cat {answer}", check=False):
+        raise Failed("the password window went away after a wrong password")
+    vm.type(f"{password}\n")
+    wait_for("an answer after the password", lambda: vm.run(f"cat {answer}", check=False), 15)
+    said = vm.run(f"cat {answer}")
+    if '"allowed":true' not in said:
+        raise Failed(f"the right password doesn't allow sudo mode: {said[-300:]}")
+    wait_for("the end of the password window", lambda: "porcelain-password" not in layers(vm), 10)
+
+    said = ask_helper(vm, move)
+    if "Ended" not in said or vm.run("cat /etc/boot-test.conf", check=False) != "hello":
+        raise Failed(f"sudo mode didn't move a file into /etc: {said}")
+    if vm.run("getenforce") != "Enforcing":
+        raise Failed("SELinux is off")
+    if wrong := vm.run("restorecon -nv /etc/boot-test.conf"):
+        raise Failed(f"a file that sudo mode moved into /etc has the wrong label: {wrong}")
+    if (said := ask_helper(vm, '"TakeBack"')) != {"State": {"allowed": False, "administrator": True}}:
+        raise Failed(f"sudo mode can't be taken back: {said}")
+    if denied := vm.run("journalctl -b --no-pager -o cat | grep 'avc:  denied' | grep porcelain", check=False):
+        raise Failed(f"SELinux stops our programs: {denied[:500]}")
+    log("the password window and the sudo mode of Files are right")
 
 
 def save_logs(vm, out):
