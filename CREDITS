@@ -2,7 +2,7 @@
 
 # Built on
 Fedora Linux: Base system
-Niri: Window Compositor
+niri: Window Compositor
 Slint: App interface toolkit
 
 # People
@@ -19,5 +19,5 @@ Lucide: Icons
 Red Hat Display and Mono: Fonts
 
 # Special thanks
-Github: Hosting and collaboration
+GitHub: Hosting and collaboration
 Beta testers: Enduring millions of bugs

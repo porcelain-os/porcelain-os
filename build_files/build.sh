@@ -37,12 +37,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-16
-NIRI_NVR=niri-26.04-16.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-17
+NIRI_NVR=niri-26.04-17.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=d3fe73ce42250862d868dcd76a1a4fdbcb9187b58ea2cf582f9430a3df1df3ea ;;
-  aarch64) NIRI_SHA256=b97cfe51388a489f95219f681f9f0932863eb15b1cacc301d7799a0251c72d19 ;;
+  x86_64)  NIRI_SHA256=f435f80a4acb48a50ed2b9c2c3226decbfc323c97a2573e8503bb565d20f0753 ;;
+  aarch64) NIRI_SHA256=cdc7a2e74c0af9dd6839467c985153174249c0bd31c87b83a05baac32d65d064 ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -56,11 +56,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # (porcelain-files), and the Terminal's own commands. Its CI builds the RPM and publishes it as a
 # release; we pin the release and check its SHA256 (from the release's
 # SHA256SUMS). The RPM pulls in upower for the battery status.
-SHELL_RELEASE=v0.17.0-1
-SHELL_NVR=porcelain-shell-0.17.0-1.fc45
+SHELL_RELEASE=v0.18.0-1
+SHELL_NVR=porcelain-shell-0.18.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=678041ac09e70b6f22690dec8f1b3666ecd2955a93ff4e0444d330d821824b82 ;;
-  aarch64) SHELL_SHA256=d29718e0ca887225ff8c51bb780954e922560dba4c9d6bd4bb59ea5ecc5a1a94 ;;
+  x86_64)  SHELL_SHA256=116504031870e8653fbafed7a78dbadf6f9e54fdcca39ae61bc9ff59d8cc1d1d ;;
+  aarch64) SHELL_SHA256=785969fa7982562af8b6bba0af8b6e0da8b733498a7f870b7ef565ad1011e007 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -74,8 +74,8 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # package (alacritty, waybar, file indexers, codecs...). We list what we use.
 # Wi-Fi: NetworkManager's Wi-Fi plugin and wpa_supplicant, plus Intel's Wi-Fi
 # firmware (only recommended by linux-firmware, so otherwise left out).
-# libglvnd-gles: OpenGL ES (libGLESv2.so.2). GTK windows (the one that picks a
-# file) need it on GPUs that only offer OpenGL ES, such as UTM's virtio-gpu;
+# libglvnd-gles: OpenGL ES (libGLESv2.so.2). GTK windows (such as the one
+# that opens files if ours can't) need it on GPUs that only offer OpenGL ES, such as UTM's virtio-gpu;
 # libepoxy loads it at run time, so nothing pulls it in and GTK aborts without it.
 # Sound on laptops: Intel's audio DSP (most Intel laptops since about 2019)
 # needs Sound Open Firmware and ALSA's UCM profiles, or the speakers and
@@ -114,6 +114,9 @@ install -d /usr/share/licenses/porcelain-os
 cp -a /ctx/licenses/. /usr/share/licenses/porcelain-os/
 # Who and what Porcelain is made with, for Settings, About.
 install -Dm644 /ctx/CREDITS /usr/share/porcelain/credits
+porcelain-settings --check-credits /usr/share/porcelain/credits
+# Our window for opening and saving files, which niri-portals.conf asks for.
+test -f /usr/share/xdg-desktop-portal/portals/porcelain.portal
 
 # The Terminal: system_files/ replaces foot.desktop (named Terminal, with the
 # Feather terminal icon). Hide foot's client and server entries, which would
