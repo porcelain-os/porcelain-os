@@ -149,6 +149,10 @@ systemctl disable avahi-daemon.service avahi-daemon.socket \
   mdmonitor.service raid-check.timer lvm2-monitor.service \
   systemd-homed.service systemd-homed-activate.service
 
+# flatpak is here for one thing: the Viewer downloads its video decoder from Flathub with it, for the
+# person who asks. Fedora's service would add Fedora's own shop to every computer.
+systemctl mask flatpak-add-fedora-repos.service
+
 # systemd-remount-fs applies /etc/fstab's options for / to the running system. Here
 # / is a read-only composefs overlay, which refuses the btrfs options that the
 # installer writes there, so the service failed at every boot. The real disk gets
