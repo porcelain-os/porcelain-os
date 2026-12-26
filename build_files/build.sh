@@ -30,12 +30,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-15
-NIRI_NVR=niri-26.04-15.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-16
+NIRI_NVR=niri-26.04-16.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=1cfe236466e256acd0e3d9fb781cfa9aba4c4ddce1bf877d6f130d7e32fb56d1 ;;
-  aarch64) NIRI_SHA256=729c1a45df160758c2bcefe85fcd6180154ec7110b231466c8878207b06b519a ;;
+  x86_64)  NIRI_SHA256=d3fe73ce42250862d868dcd76a1a4fdbcb9187b58ea2cf582f9430a3df1df3ea ;;
+  aarch64) NIRI_SHA256=b97cfe51388a489f95219f681f9f0932863eb15b1cacc301d7799a0251c72d19 ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -49,11 +49,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # and the Terminal's own commands. Its CI builds the RPM and publishes it as a
 # release; we pin the release and check its SHA256 (from the release's
 # SHA256SUMS). The RPM pulls in upower for the battery status.
-SHELL_RELEASE=v0.15.0-1
-SHELL_NVR=porcelain-shell-0.15.0-1.fc45
+SHELL_RELEASE=v0.16.0-1
+SHELL_NVR=porcelain-shell-0.16.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=c35b88de416f1401d02397620a99bb1364f9e6814cfd377bea38ec477d1bde7f ;;
-  aarch64) SHELL_SHA256=d2bb67579ad7b2ae195abe23b40c60b004de4aa9258eee7a9c81a3ca07e4d99b ;;
+  x86_64)  SHELL_SHA256=23447875d7d4eeb9037cf04243bab170f51b136d82ce6f86f89c9bd517e4d1bf ;;
+  aarch64) SHELL_SHA256=bd37155e29f79dfc7104d5e57ed0a6cb2fe5070a4ff191e380d902385a0725a0 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
