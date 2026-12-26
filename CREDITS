@@ -1,0 +1,23 @@
+// Everyone and everything Porcelain OS is made with. Settings, About, Credits shows this file.
+
+# Built on
+Fedora Linux: Base system
+Niri: Window Compositor
+Slint: App interface toolkit
+
+# People
+SiimonWith2is: Founder
+Sophieooooo: Lead designer
+
+# Media
+FFmpeg: Video decoding
+Flathub: Video decoder distribution
+
+# Icons and fonts
+Feather: Icons
+Lucide: Icons
+Red Hat Display and Mono: Fonts
+
+# Special thanks
+Github: Hosting and collaboration
+Beta testers: Enduring millions of bugs
