@@ -112,6 +112,8 @@ cp -avf "/ctx/system_files"/. /
 # artwork (the wallpapers, the logo), and MIT for the Feather Terminal icon.
 install -d /usr/share/licenses/porcelain-os
 cp -a /ctx/licenses/. /usr/share/licenses/porcelain-os/
+# Who and what Porcelain is made with, for Settings, About.
+install -Dm644 /ctx/CREDITS /usr/share/porcelain/credits
 
 # The Terminal: system_files/ replaces foot.desktop (named Terminal, with the
 # Feather terminal icon). Hide foot's client and server entries, which would

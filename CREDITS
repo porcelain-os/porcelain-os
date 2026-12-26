@@ -1,0 +1,15 @@
+// Everyone and everything Porcelain OS is made with. Settings, About, Credits shows this file.
+//
+// One line for each: the name, a colon and a space, then what it is. The part after the colon can
+// be left out. Up to 60 letters in all. A line with # in front is a heading, and lines like these
+// aren't shown. Changes arrive with the next update of Porcelain OS.
+
+# Built on
+Fedora Linux: The system Porcelain is built on
+niri: The window system ours grew from
+Slint: Draws Porcelain's apps
+
+# Icons and fonts
+Feather: Icons
+Lucide: Icons
+Red Hat Display and Mono: Fonts
