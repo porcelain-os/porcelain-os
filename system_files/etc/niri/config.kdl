@@ -396,6 +396,7 @@ window-rule {
     match app-id="^foot$"
     match app-id="^porcelain-settings$"
     match app-id="^porcelain-files$"
+    match app-id="^porcelain-disks$"
 
     background-effect {
         blur true
@@ -431,6 +432,8 @@ binds {
     // per key repeat.
     Mod+T repeat=false hotkey-overlay-title="Open the Terminal" { spawn "foot"; }
     // Porcelain: app search lives in the dock's search field.
+    // "Mod" is that key pressed and let go of alone.
+    Mod repeat=false hotkey-overlay-title="Search Apps" { spawn "porcelain-shell" "--search"; }
     Mod+D repeat=false hotkey-overlay-title="Search Apps" { spawn "porcelain-shell" "--search"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
