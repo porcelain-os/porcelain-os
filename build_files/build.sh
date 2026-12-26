@@ -30,12 +30,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-14
-NIRI_NVR=niri-26.04-14.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-15
+NIRI_NVR=niri-26.04-15.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=91b3e601c1e03cd60219cfd8449ac6a51b42dd7020549c0e68bc367e84e74b46 ;;
-  aarch64) NIRI_SHA256=cb73cc664cecc36bb2ce9c1e8cbac66facee89687c2e61d5956dc6433477137b ;;
+  x86_64)  NIRI_SHA256=1cfe236466e256acd0e3d9fb781cfa9aba4c4ddce1bf877d6f130d7e32fb56d1 ;;
+  aarch64) NIRI_SHA256=729c1a45df160758c2bcefe85fcd6180154ec7110b231466c8878207b06b519a ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -44,16 +44,16 @@ curl -fsSL --retry 3 -o "$NIRI_RPM" \
 echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 
 ### Shell: the wallpaper, top bar and dock (github.com/porcelain-os/shell)
-# Our layer-shell clients, written in Rust: the wallpaper, the top bar and the
-# dock (porcelain-shell, one process), Settings (porcelain-settings) and Files (porcelain-files). Its CI builds the
-# RPM and publishes it as a release; we pin the release and check its SHA256
-# (from the release's SHA256SUMS). The RPM pulls in upower for the battery
-# status.
-SHELL_RELEASE=v0.14.0-1
-SHELL_NVR=porcelain-shell-0.14.0-1.fc45
+# Written in Rust: the wallpaper, the top bar and the dock (porcelain-shell, one
+# process), Settings (porcelain-settings), Files with Disks (porcelain-files)
+# and the Terminal's own commands. Its CI builds the RPM and publishes it as a
+# release; we pin the release and check its SHA256 (from the release's
+# SHA256SUMS). The RPM pulls in upower for the battery status.
+SHELL_RELEASE=v0.15.0-1
+SHELL_NVR=porcelain-shell-0.15.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=20195f122afbdb3bfaae5885b3f872112d11071d1d7a61474009666c0b23daec ;;
-  aarch64) SHELL_SHA256=a093f82af14a6fb50d32995f38b7489fb8c7954e9d744684eb245879c71b0f87 ;;
+  x86_64)  SHELL_SHA256=c35b88de416f1401d02397620a99bb1364f9e6814cfd377bea38ec477d1bde7f ;;
+  aarch64) SHELL_SHA256=d2bb67579ad7b2ae195abe23b40c60b004de4aa9258eee7a9c81a3ca07e4d99b ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
