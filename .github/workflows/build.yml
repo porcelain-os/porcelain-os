@@ -40,6 +40,9 @@ jobs:
       contents: read
       packages: write
 
+    outputs:
+      published: ${{ steps.published.outputs.digest }}
+
     steps:
       # These stage versions are pinned by https://github.com/renovatebot/renovate
       - name: Checkout
@@ -91,6 +94,14 @@ jobs:
           just ostree-rechunk \
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
+
+      # The update test below starts from it. Asked here, before this image takes its place.
+      - name: Look up the version that people have
+        id: published
+        if: matrix.arch == 'amd64'
+        run: |
+          digest=$(skopeo inspect --retry-times 3 --format '{{.Digest}}' "docker://ghcr.io/porcelain-os/porcelain-os:latest")
+          echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
 
       # The boot test below gets this image, compressed the way the registry has it.
       - name: Save the image for the boot test
@@ -197,6 +208,85 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: boot-test
+          path: |
+            results/*
+            !results/*.sock
+          retention-days: 30
+
+  # Updates the published version to this one with our `update`, in a VM, and restarts into it.
+  update_test:
+    name: Update test (amd64)
+    needs: build_push
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    env:
+      PACKAGES: >-
+        qemu-system-x86 qemu-system-gui qemu-system-modules-opengl ovmf xvfb
+        libgl1-mesa-dri libegl1 python3-pil
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Download the image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-amd64
+          path: ${{ runner.temp }}/image
+
+      # Ubuntu's mirror sometimes takes many minutes, so keep the packages. They fit one
+      # version of the runner's own image.
+      - name: Name the package cache
+        id: packages
+        run: echo "key=boot-test-${ImageOS}-${ImageVersion}-$(sha256sum <<< "$PACKAGES" | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore QEMU's packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/packages
+          key: ${{ steps.packages.outputs.key }}
+
+      - name: Install QEMU
+        run: |
+          if ls ~/packages/*.deb > /dev/null 2>&1; then
+            # Not apt: it would download them again from the mirror.
+            sudo dpkg -i ~/packages/*.deb
+          else
+            options=(-o Acquire::Retries=5 -o Acquire::http::Timeout=20)
+            sudo apt-get "${options[@]}" update -qq
+            sudo apt-get "${options[@]}" install -y -qq --no-install-recommends ${PACKAGES}
+            mkdir -p ~/packages
+            cp /var/cache/apt/archives/*.deb ~/packages/
+          fi
+          sudo chmod 666 /dev/kvm
+
+      - name: Install the published version on a disk
+        env:
+          PUBLISHED: ghcr.io/porcelain-os/porcelain-os@${{ needs.build_push.outputs.published }}
+        run: |
+          sudo podman pull -q "$PUBLISHED"
+          sudo tests/boot/make-disk.sh "$PUBLISHED" "${RUNNER_TEMP}/disk.raw" /var/new
+          sudo chmod 666 "${RUNNER_TEMP}/disk.raw"
+          truncate -s 4G "${RUNNER_TEMP}/new.raw"
+          mkfs.ext4 -q -d "${RUNNER_TEMP}/image" "${RUNNER_TEMP}/new.raw"
+
+      - name: Update it
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          SDL_VIDEODRIVER: x11
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            tests/boot/update_test.py --disk "${RUNNER_TEMP}/disk.raw" --new "${RUNNER_TEMP}/new.raw" --out results
+
+      - name: Keep the journal
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-test
           path: |
             results/*
             !results/*.sock
