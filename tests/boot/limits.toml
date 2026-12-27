@@ -8,7 +8,7 @@
 [image_mb]
 title = "Image download"
 unit = "MiB"
-max = 1375  # 1,325. The same for every boot; Fedora's updates move it a little.
+max = 1390  # About 1,375, with flatpak (videos) and the Viewer. The same for every boot; Fedora's updates move it a little.
 
 [packages]
 title = "Packages"
