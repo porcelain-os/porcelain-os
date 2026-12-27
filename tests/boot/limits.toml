@@ -8,7 +8,7 @@
 [image_mb]
 title = "Image download"
 unit = "MiB"
-max = 1390  # About 1,375, with flatpak (videos) and the Viewer. The same for every boot; Fedora's updates move it a little.
+max = 1490  # About 1,475, of which the browser is 99. The same for every boot; Fedora's updates move it a little.
 
 [packages]
 title = "Packages"
@@ -28,7 +28,7 @@ max = 82  # 74.3 to 75.3. Includes the software renderer.
 [system_memory_mb]
 title = "Memory in use, whole system"
 unit = "MiB"
-max = 610  # 534 to 549.
+max = 960  # 534 to 549 without the browser. Waiting since login, for a window at once, it takes about 350.
 
 [shell_wakeups_per_s]
 title = "Shell wakeups, idle"
@@ -91,3 +91,8 @@ unit = "s"
 title = "Files memory while open (Pss)"
 unit = "MiB"
 # Includes the software renderer. Nothing is left once the window is closed.
+
+[browser_open_s]
+title = "Browser, click to window"
+unit = "s"
+# Depends on the runner's processor. It has been waiting since login.

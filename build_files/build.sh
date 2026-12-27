@@ -107,6 +107,22 @@ dnf5 -y install --setopt=install_weak_deps=False \
   git-core
 rpm -q noopenh264
 
+### Browser: Liteweb (github.com/porcelain-os/liteweb)
+# Firefox's long-term version, repacked. Security fixes can't wait for a pull request: that repo looks for
+# them several times a day, tries each one in this image, and publishes it as <series>-<Firefox's version>.
+# We pin the series, which stands for our own part of it, and take its newest release every day.
+# After the packages above, as it needs git to see the tags. Without repositories: everything it needs is
+# here already, and the build should fail if that ever changes.
+LITEWEB_SERIES=v1.0
+LITEWEB_GIT=https://github.com/porcelain-os/liteweb
+LITEWEB_RELEASE=$(git ls-remote --tags --refs "$LITEWEB_GIT" "refs/tags/$LITEWEB_SERIES-*" | sed 's#.*/##' | sort -V | tail -1)
+LITEWEB_RPM="porcelain-browser-${LITEWEB_RELEASE#v}.fc45.$ARCH.rpm"
+for file in "$LITEWEB_RPM" SHA256SUMS; do
+  curl -fsSL --retry 3 -o "/tmp/$file" "$LITEWEB_GIT/releases/download/$LITEWEB_RELEASE/$file"
+done
+(cd /tmp && grep -F " $LITEWEB_RPM" SHA256SUMS | sha256sum -c -)
+dnf5 -y install --disablerepo='*' "/tmp/$LITEWEB_RPM"
+
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
 

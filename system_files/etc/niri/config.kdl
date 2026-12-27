@@ -407,6 +407,34 @@ window-rule {
     }
 }
 
+// Porcelain: the browser is glass, and so are its menus and dialogs. It draws the tint itself, and never under a website.
+window-rule {
+    match app-id="^porcelain-browser$"
+    exclude title="^porcelain-browser-ready$"
+
+    background-effect {
+        blur true
+        xray false
+    }
+    popups {
+        geometry-corner-radius 16
+        background-effect {
+            blur true
+        }
+    }
+}
+
+// At login the browser opens a window once, to have everything ready. Nobody should see it.
+window-rule {
+    match app-id="^porcelain-browser$" title="^porcelain-browser-ready$"
+
+    open-floating true
+    open-focused false
+    opacity 0.0
+    // Outside the screen as well: the desktop draws its shadow even around a window without opacity.
+    default-floating-position x=-5000 y=-5000 relative-to="bottom-right"
+}
+
 // Porcelain: the top bar and the dock are glass, with their menus and popups;
 // their rules are in porcelain.kdl. They draw the deck's tint (or a solid color
 // with Reduce transparency); niri blurs what is behind them. The dock's edge strip
