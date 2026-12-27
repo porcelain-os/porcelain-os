@@ -8,7 +8,7 @@
 [image_mb]
 title = "Image download"
 unit = "MiB"
-max = 1490  # About 1,475, of which the browser is 99. The same for every boot; Fedora's updates move it a little.
+max = 1510  # 1,485, of which the browser is about 100. Fedora and Firefox move it a little, and an image over the limit would hold back security fixes.
 
 [packages]
 title = "Packages"
