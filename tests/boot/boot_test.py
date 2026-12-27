@@ -41,7 +41,8 @@ WIDTH, HEIGHT = 1920, 1080
 BAR_HEIGHT = 30
 # The dock's upper edge, from the bottom of the screen (60 px tall, 12 px above the edge).
 DOCK_TOP = 72
-SETTLE_SECONDS = 30
+# The browser sorts its data for about 40 s, the very first time it gets ready after a login.
+SETTLE_SECONDS = 60
 IDLE_SECONDS = 120
 KERNEL_MESSAGE = "porcelain-boot-test-message"
 
@@ -334,6 +335,7 @@ def check_desktop(vm, out, password, measured):
     # After the measurements, so that they are still those of an empty desktop.
     check_settings(vm, out, desktop, measured)
     check_files(vm, out, measured)
+    check_browser(vm, out, measured)
     check_terminal(vm)
     check_sudo_mode(vm, out, password)
 
@@ -375,6 +377,23 @@ def check_files(vm, out, measured):
     pss = vm.run(f"awk '/^Pss:/ {{print $2}}' /proc/{opened['pid']}/smaps_rollup")
     measured["files_memory_mb"] = float(pss) / 1024
     screenshot(vm, out / "files.png")
+
+
+def check_browser(vm, out, measured):
+    """It has been waiting since login, so a click opens it at once. What it does is tested in its own repo."""
+    log("opening the browser")
+    if window(vm, "porcelain-browser"):
+        raise Failed("the browser shows a window while it waits")
+    started = time.monotonic()
+    vm.run_as_user("niri msg action spawn -- porcelain-browser")
+    wait_for("the browser's window", lambda: window(vm, "porcelain-browser"), 30)
+    measured["browser_open_s"] = time.monotonic() - started
+    time.sleep(3)
+    if not window(vm, "porcelain-browser"):
+        raise Failed("the browser closed by itself")
+    if vm.run_as_user("xdg-mime query default x-scheme-handler/https") != "porcelain-browser.desktop":
+        raise Failed("links don't open in the browser")
+    screenshot(vm, out / "browser.png")
 
 
 def check_terminal(vm):

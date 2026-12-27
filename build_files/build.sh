@@ -56,11 +56,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # (porcelain-files), and the Terminal's own commands. Its CI builds the RPM and publishes it as a
 # release; we pin the release and check its SHA256 (from the release's
 # SHA256SUMS). The RPM pulls in upower for the battery status.
-SHELL_RELEASE=v0.19.0-1
-SHELL_NVR=porcelain-shell-0.19.0-1.fc45
+SHELL_RELEASE=v0.19.1-1
+SHELL_NVR=porcelain-shell-0.19.1-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=dab684e1e29a83ec1e3cbf0ffa9e561b4732548dbe1f88167843644defe1db11 ;;
-  aarch64) SHELL_SHA256=42e8dec41643e43c3507cbb698219882628101bfb272df5468325b8a84a24510 ;;
+  x86_64)  SHELL_SHA256=4f8332d1df16b4a0d488ed935dee5ffa96a0bc90cd472f16886a6a92246847f3 ;;
+  aarch64) SHELL_SHA256=2ed5f467cc18f679d38752704d49a9cf67daca0befe28eef45e279569b99baf4 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -106,6 +106,22 @@ dnf5 -y install --setopt=install_weak_deps=False \
   flatpak \
   git-core
 rpm -q noopenh264
+
+### Browser: Liteweb (github.com/porcelain-os/liteweb)
+# Firefox's long-term version, repacked. Security fixes can't wait for a pull request: that repo looks for
+# them several times a day, tries each one in this image, and publishes it as <series>-<Firefox's version>.
+# We pin the series, which stands for our own part of it, and take its newest release every day.
+# After the packages above, as it needs git to see the tags. Without repositories: everything it needs is
+# here already, and the build should fail if that ever changes.
+LITEWEB_SERIES=v1.0
+LITEWEB_GIT=https://github.com/porcelain-os/liteweb
+LITEWEB_RELEASE=$(git ls-remote --tags --refs "$LITEWEB_GIT" "refs/tags/$LITEWEB_SERIES-*" | sed 's#.*/##' | sort -V | tail -1)
+LITEWEB_RPM="porcelain-browser-${LITEWEB_RELEASE#v}.fc45.$ARCH.rpm"
+for file in "$LITEWEB_RPM" SHA256SUMS; do
+  curl -fsSL --retry 3 -o "/tmp/$file" "$LITEWEB_GIT/releases/download/$LITEWEB_RELEASE/$file"
+done
+(cd /tmp && grep -F " $LITEWEB_RPM" SHA256SUMS | sha256sum -c -)
+dnf5 -y install --disablerepo='*' "/tmp/$LITEWEB_RPM"
 
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
