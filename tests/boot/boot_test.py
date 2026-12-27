@@ -58,7 +58,7 @@ def log(message):
 class Vm:
     """The VM: QEMU, its monitor (QMP) and a root shell inside."""
 
-    def __init__(self, disk, out):
+    def __init__(self, disk, out, more=()):
         self.out = out
         self.qmp_path = out / "qmp.sock"
         self.shell_path = out / "shell.sock"
@@ -85,6 +85,7 @@ class Vm:
             "-chardev", f"socket,id=shell,path={self.shell_path},server=on,wait=off",
             "-device", "virtserialport,chardev=shell,name=boot-test",
         ]
+        command += more
         for name, value in credentials.items():
             encoded = base64.b64encode(value.encode()).decode()
             command += ["-smbios", f"type=11,value=io.systemd.credential.binary:{name}={encoded}"]
