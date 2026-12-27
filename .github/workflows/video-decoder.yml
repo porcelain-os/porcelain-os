@@ -1,0 +1,91 @@
+---
+# The Viewer downloads its video decoder from Flathub, in the version that the image names. Flathub drops
+# old versions after some weeks. This looks for a new one, plays our clips with it in the published
+# image, and proposes it. It fails when the new one doesn't play.
+name: Look for a new video decoder
+on:
+  schedule:
+    - cron: '40 6 * * 1,4'  # Mondays and Thursdays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-decoder
+
+jobs:
+  try:
+    name: Try the newest (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-26.04
+          - arch: aarch64
+            runner: ubuntu-26.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Play with it in Porcelain OS
+        run: |
+          # The decoder runs in a locked room, which Ubuntu doesn't let programs make.
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
+          mkdir out
+          # With the list from here: the published image may be older.
+          sudo podman run --rm --privileged -v "$PWD:/repo:ro" -v "$PWD/out:/out" \
+            -v "$PWD/system_files/usr/share/porcelain/video-decoder:/usr/share/porcelain/video-decoder:ro" \
+            ghcr.io/porcelain-os/porcelain-os:latest \
+            /repo/tests/video/decoder.sh newest /out/${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: video-decoder-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: ignore
+          retention-days: 1
+
+  propose:
+    name: Propose it
+    needs: try
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: video-decoder-*
+          merge-multiple: true
+          path: new
+
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          list=system_files/usr/share/porcelain/video-decoder
+          for line in new/*; do
+            [ -e "$line" ] || continue
+            grep -Exq '(x86_64|aarch64) [0-9a-f]{64} [0-9]+' "$line"
+            sed -i "s/^$(basename "$line") .*/$(cat "$line")/" "$list"
+          done
+          if git diff --quiet; then echo "Nothing new."; exit; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c video-decoder
+          git commit -am "A newer video decoder from Flathub"
+          git push --force origin video-decoder
+          if [ -z "$(gh pr list --head video-decoder --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base main --head video-decoder --title "A newer video decoder from Flathub" --body \
+              "Flathub has a newer decoder. It played our clips in the published image (H.264, H.265 and HDR). People who already have one keep it."
+          fi
+          # A pull request made here starts no other workflow by itself.
+          gh workflow run build.yml --ref video-decoder

@@ -56,11 +56,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # (porcelain-files), and the Terminal's own commands. Its CI builds the RPM and publishes it as a
 # release; we pin the release and check its SHA256 (from the release's
 # SHA256SUMS). The RPM pulls in upower for the battery status.
-SHELL_RELEASE=v0.18.0-1
-SHELL_NVR=porcelain-shell-0.18.0-1.fc45
+SHELL_RELEASE=v0.19.0-1
+SHELL_NVR=porcelain-shell-0.19.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=116504031870e8653fbafed7a78dbadf6f9e54fdcca39ae61bc9ff59d8cc1d1d ;;
-  aarch64) SHELL_SHA256=785969fa7982562af8b6bba0af8b6e0da8b733498a7f870b7ef565ad1011e007 ;;
+  x86_64)  SHELL_SHA256=dab684e1e29a83ec1e3cbf0ffa9e561b4732548dbe1f88167843644defe1db11 ;;
+  aarch64) SHELL_SHA256=42e8dec41643e43c3507cbb698219882628101bfb272df5468325b8a84a24510 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -87,6 +87,7 @@ echo "$SHELL_SHA256  $SHELL_RPM" | sha256sum -c -
 # Without Cisco's repository: libheif would bring its H.264 library along, whose
 # terms only cover copies that people download from Cisco themselves. Fedora's
 # empty stand-in (noopenh264) takes its place.
+# flatpak: downloads the Viewer's video decoder from Flathub, for the person who asks.
 # git-core: git without its Perl parts (27 MB, one package; all of git is 65).
 dnf5 -y install --setopt=install_weak_deps=False \
   --disablerepo=fedora-cisco-openh264 \
@@ -102,6 +103,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   pipewire pipewire-pulseaudio pipewire-alsa wireplumber \
   mesa-dri-drivers mesa-vulkan-drivers libglvnd-gles \
   brightnessctl playerctl xdg-user-dirs xdg-utils dconf \
+  flatpak \
   git-core
 rpm -q noopenh264
 
@@ -148,6 +150,12 @@ systemctl disable rpm-ostree-countme.timer
 systemctl disable avahi-daemon.service avahi-daemon.socket \
   mdmonitor.service raid-check.timer lvm2-monitor.service \
   systemd-homed.service systemd-homed-activate.service
+
+# flatpak is here for one thing: the Viewer downloads its video decoder from Flathub with it, for the
+# person who asks. Fedora's service would add Fedora's own shop to every computer.
+systemctl mask flatpak-add-fedora-repos.service
+# It brings this along to ask about parental controls. It starts when it's asked, not with the computer.
+systemctl disable accounts-daemon.service
 
 # systemd-remount-fs applies /etc/fstab's options for / to the running system. Here
 # / is a read-only composefs overlay, which refuses the btrfs options that the

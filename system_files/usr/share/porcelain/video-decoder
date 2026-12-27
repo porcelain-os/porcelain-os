@@ -1,0 +1,5 @@
+# The video decoder that the Viewer downloads from Flathub, when somebody wants one: for which processor,
+# which version, and how many bytes. These were tried with this image; .github/workflows/video-decoder.yml
+# proposes newer ones.
+x86_64 a46f83122ab8f3e36018b9ccac5dae47b1f2c97a4cda637142d89c311ea8aee6 14800000
+aarch64 6c40f2688da5323878eab4adb265178af7d3204da00ce8718cd8eda64fd28b7e 16000000

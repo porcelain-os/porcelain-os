@@ -399,6 +399,7 @@ window-rule {
     match app-id="^porcelain-disks$"
     match app-id="^porcelain-text-editor$"
     match app-id="^porcelain-file-window$"
+    match app-id="^porcelain-viewer$"
 
     background-effect {
         blur true
