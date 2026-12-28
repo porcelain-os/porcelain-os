@@ -1,0 +1,2 @@
+# No text while the computer starts, only what went wrong.
+kargs = ["quiet", "loglevel=3", "systemd.show_status=error", "rd.systemd.show_status=error"]
