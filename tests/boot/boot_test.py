@@ -237,10 +237,17 @@ def darkened(before, after):
     return both.histogram()[255] / (after.width * after.height)
 
 
+def screen_of(image):
+    """What the VM shows, without the black around it: its screen can be smaller than the monitor."""
+    return image.crop(image.convert("L").point(lambda v: 255 if v > 3 else 0).getbbox() or (0, 0, *image.size))
+
+
 def shows_dots(image):
     """Whether this is the start screen: the dark background, and on it only the dots in the middle."""
-    image = image.convert("L")
+    image = screen_of(image).convert("L")
     middle, down = image.width // 2, image.height
+    if down < 400:
+        return False
     # A little lighter at the top than at the bottom. The screen before it is black.
     top, bottom = image.getpixel((middle, down // 20)), image.getpixel((middle, down - down // 20))
     if not (20 <= top <= 36 and 4 <= bottom <= 20):
@@ -249,12 +256,14 @@ def shows_dots(image):
     if not light:
         return False
     left, upper, right, lower = light
-    return left > image.width * 0.44 and right < image.width * 0.56 and upper > down * 0.42 and lower < down * 0.58
+    # The login screen's mouse pointer waits in the middle too, but only to the right of it.
+    return (image.width * 0.44 < left < middle - down * 0.01 and right < image.width * 0.56
+            and upper > down * 0.42 and lower < down * 0.58)
 
 
 def shows_menu(image):
     """Whether this is GRUB's menu: the chosen line is a light bar across a dark screen."""
-    image = image.convert("L")
+    image = screen_of(image).convert("L")
     if image.resize((1, 1)).getpixel((0, 0)) > 60:
         return False
     rows = image.point(lambda v: 255 if v > 120 else 0).resize((1, image.height), Image.Resampling.BOX)
@@ -269,9 +278,14 @@ class Watcher(threading.Thread):
         self.out, self.dots, self.menu, self.looks, self.done = out, 0, 0, 0, threading.Event()
 
     def run(self):
+        last = None
         while not self.done.wait(0.25):
             image = ImageGrab.grab(xdisplay=os.environ["DISPLAY"])
             self.looks += 1
+            # Every fourth look, to see what happened when something is wrong.
+            if self.looks % 4 == 0 and image != last:
+                image.save(self.out / f"start-{self.looks:03}.png")
+                last = image
             if shows_dots(image):
                 self.dots += 1
                 if self.dots == 2:
