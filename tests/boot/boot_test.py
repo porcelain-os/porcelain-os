@@ -29,6 +29,7 @@ import shlex
 import socket
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -236,6 +237,52 @@ def darkened(before, after):
     return both.histogram()[255] / (after.width * after.height)
 
 
+def shows_dots(image):
+    """Whether this is the start screen: the dark background, and on it only the dots in the middle."""
+    image = image.convert("L")
+    middle, down = image.width // 2, image.height
+    # A little lighter at the top than at the bottom. The screen before it is black.
+    top, bottom = image.getpixel((middle, down // 20)), image.getpixel((middle, down - down // 20))
+    if not (20 <= top <= 36 and 4 <= bottom <= 20):
+        return False
+    light = image.point(lambda v: 255 if v > 100 else 0).getbbox()
+    if not light:
+        return False
+    left, upper, right, lower = light
+    return left > image.width * 0.44 and right < image.width * 0.56 and upper > down * 0.42 and lower < down * 0.58
+
+
+class Watcher(threading.Thread):
+    """Looks at the monitor while the computer starts, until it's told to stop."""
+
+    def __init__(self, out):
+        super().__init__(daemon=True)
+        self.out, self.dots, self.looks, self.done = out, 0, 0, threading.Event()
+
+    def run(self):
+        while not self.done.wait(0.25):
+            image = ImageGrab.grab(xdisplay=os.environ["DISPLAY"])
+            self.looks += 1
+            if shows_dots(image):
+                self.dots += 1
+                if self.dots == 2:
+                    image.save(self.out / "start.png")
+            elif self.dots == 0:
+                image.save(self.out / "before-the-dots.png")
+
+    def stop(self):
+        self.done.set()
+        self.join()
+
+
+# Written once the login screen can be seen.
+LOGIN_SHOWN = "/run/porcelain-login/shown"
+
+
+def wait_for_login(vm):
+    wait_for("the login screen", lambda: vm.run(f"test -e {LOGIN_SHOWN} && echo yes", check=False) == "yes", 60)
+
+
 SAMPLE = r"""
 for name in niri porcelain-shell; do
   pid=$(pgrep -o -u 1000 -x "$name")
@@ -258,12 +305,24 @@ def sample(vm):
 def check_desktop(vm, out, password, measured):
     """Every check that the desktop is there, in order."""
     log("waiting for the VM to boot")
+    start = Watcher(out)
+    start.start()
     # What is sent before the shell listens is lost, so keep knocking.
     wait_for("an answer from the system (see serial.log)", vm.answers, 120)
-    vm.run(f"useradd --create-home --uid 1000 {USER} && echo {USER}:{password} | chpasswd")
-    wait_for("the login screen (tuigreet)", lambda: vm.run("pgrep -x tuigreet", check=False), 60)
+    wait_for_login(vm)
     uptime = lambda: float(vm.run("cut -d' ' -f1 /proc/uptime"))
     measured["boot_to_login_s"] = uptime()
+    start.stop()
+    log(f"the dots were in {start.dots} of {start.looks} looks at the screen")
+    if start.dots < 2:
+        raise Failed("the start screen with the dots didn't show (see before-the-dots.png)")
+    # The next start has no boot menu either.
+    wait_for("the hidden boot menu", lambda: vm.run("systemctl is-active porcelain-started.service", check=False) == "active", 20)
+
+    # The login screen asks who there is when it starts.
+    vm.run(f"useradd --create-home --uid 1000 {USER} && echo {USER}:{password} | chpasswd")
+    vm.run(f"systemctl stop greetd; rm -f {LOGIN_SHOWN}; systemctl start greetd")
+    wait_for_login(vm)
     time.sleep(2)
     # Drivers log while the login screen is up (Wi-Fi connecting, Bluetooth starting). Log a
     # warning too: it must not land on the screen. /dev/vcs1 is the text the screen shows.
@@ -273,16 +332,15 @@ def check_desktop(vm, out, password, measured):
         raise Failed("kernel messages are printed over the login screen")
 
     log("logging in")
-    vm.type(f"{USER}\n")
-    time.sleep(1.5)
+    # Its only user is chosen already.
     vm.type(f"{password}\n")
     login = uptime()
     wait_for("a session after logging in", lambda: vm.run(f"loginctl list-sessions --no-legend | grep -w {USER}", check=False), 20)
     wait_for("niri", lambda: vm.run("pgrep -u 1000 -x niri", check=False), 30)
     wait_for("porcelain-shell", lambda: vm.run("pgrep -u 1000 -x porcelain-shell", check=False), 30)
-    wait_for("the bar and the dock", lambda: {"porcelain-bar", "porcelain-dock"} <= layers(vm), 30)
+    wait_for("the bar and the dock", lambda: {"porcelain-bar", "porcelain-dock", "porcelain-desktop"} <= layers(vm), 30)
     measured["login_to_desktop_s"] = uptime() - login
-    log("the bar and the dock are on screen")
+    log("the bar, the dock and the desktop's files are on screen")
 
     # A virtual monitor starts at 640x480. Memory depends on the size, so use a usual one.
     vm.run_as_user(f"niri msg output Virtual-1 mode {WIDTH}x{HEIGHT}")

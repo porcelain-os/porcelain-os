@@ -95,7 +95,7 @@ dnf5 -y install --setopt=install_weak_deps=False \
   NetworkManager-wifi wpa_supplicant \
   iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware \
   alsa-sof-firmware alsa-ucm bluez \
-  greetd tuigreet \
+  greetd \
   foot \
   redhat-display-fonts redhat-text-fonts redhat-mono-fonts \
   google-noto-sans-vf-fonts google-noto-color-emoji-fonts \
@@ -197,8 +197,29 @@ systemctl enable polkit-agent-helper.socket
 # niri knows that window by its group. The build fails if that got lost on the way.
 [ "$(stat -c '%a %u %g' /usr/libexec/porcelain-password)" = "2755 0 780" ]
 
+### The start: no boot menu, no text, only the dots (porcelain-splash, from the shell's RPM)
+# New computers have the menu's settings from the first start on. Those that were installed before get them from
+# porcelain-started.service.
+install -Dm644 /usr/share/porcelain/boot/porcelain.cfg /usr/lib/bootupd/grub2-static/configs.d/42_porcelain.cfg
+systemctl enable porcelain-started.path
+# The dots start with the kernel, so they have to be in its initial RAM disk, which is made again for that.
+# It leaves out what only servers start from: network drives, disks that unlock over the network, Microsoft's cloud.
+KERNEL=$(basename /usr/lib/modules/*)
+rm -f /usr/lib/dracut/dracut.conf.d/50-bootc-clevis.conf
+mkdir -p /var/roothome
+DRACUT_NO_XATTR=1 dracut --force --no-hostonly --reproducible --kver "$KERNEL" --add ostree \
+  --omit "nfs nvmf walinuxagent network network-manager net-lib kernel-network-modules qemu-net" \
+  "/usr/lib/modules/$KERNEL/initramfs.img"
+chmod 0644 "/usr/lib/modules/$KERNEL/initramfs.img"
+rmdir /var/roothome
+lsinitrd "/usr/lib/modules/$KERNEL/initramfs.img" > /tmp/initramfs.txt
+grep -q usr/libexec/porcelain-splash /tmp/initramfs.txt
+
 # Fail the build if the niri config doesn't parse.
 niri validate -c /etc/niri/config.kdl
+# The same for the login screen's.
+/usr/libexec/porcelain-login --niri-config > /tmp/login.kdl
+niri validate -c /tmp/login.kdl
 # The shell that its service starts must be installed.
 porcelain-shell --version
 

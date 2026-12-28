@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from boot_test import Failed, Vm, log, wait_for
+from boot_test import Failed, Vm, log, wait_for, wait_for_login
 
 UPDATE = "systemctl start porcelain-update.service; cat /run/porcelain/update.json"
 
@@ -52,7 +52,7 @@ def check(vm):
     now = versions(vm)
     if now["booted"] != new or now["rollback"] != old:
         raise Failed(f"after the restart: {now}")
-    wait_for("the login screen (tuigreet)", lambda: vm.run("pgrep -x tuigreet", check=False), 60)
+    wait_for_login(vm)
     state = vm.run("timeout 60 systemctl is-system-running --wait", timeout=70, check=False)
     if failed := vm.run("systemctl --failed --plain --no-legend | awk '{print $1}'").split():
         raise Failed(f"failed units after the update: {', '.join(failed)}")

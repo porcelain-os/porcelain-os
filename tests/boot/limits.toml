@@ -8,7 +8,7 @@
 [image_mb]
 title = "Image download"
 unit = "MiB"
-max = 1510  # 1,485, of which the browser is about 100. Fedora and Firefox move it a little, and an image over the limit would hold back security fixes.
+max = 1590  # About 1,560, of which 73 are for the dots at the start (they are in the initial RAM disk, which the image has twice now) and about 100 for the browser. Fedora and Firefox move it a little, and an image over the limit would hold back security fixes.
 
 [packages]
 title = "Packages"
