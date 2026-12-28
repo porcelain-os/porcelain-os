@@ -252,12 +252,21 @@ def shows_dots(image):
     return left > image.width * 0.44 and right < image.width * 0.56 and upper > down * 0.42 and lower < down * 0.58
 
 
+def shows_menu(image):
+    """Whether this is GRUB's menu: the chosen line is a light bar across a dark screen."""
+    image = image.convert("L")
+    if image.resize((1, 1)).getpixel((0, 0)) > 60:
+        return False
+    rows = image.point(lambda v: 255 if v > 120 else 0).resize((1, image.height), Image.Resampling.BOX)
+    return max(rows.tobytes()) > 0.85 * 255
+
+
 class Watcher(threading.Thread):
     """Looks at the monitor while the computer starts, until it's told to stop."""
 
     def __init__(self, out):
         super().__init__(daemon=True)
-        self.out, self.dots, self.looks, self.done = out, 0, 0, threading.Event()
+        self.out, self.dots, self.menu, self.looks, self.done = out, 0, 0, 0, threading.Event()
 
     def run(self):
         while not self.done.wait(0.25):
@@ -269,14 +278,28 @@ class Watcher(threading.Thread):
                     image.save(self.out / "start.png")
             elif self.dots == 0:
                 image.save(self.out / "before-the-dots.png")
+                if shows_menu(image):
+                    self.menu += 1
+                    image.save(self.out / "menu.png")
 
     def stop(self):
+        """What it saw has to be right: no boot menu, only the dots."""
         self.done.set()
         self.join()
+        log(f"the dots were in {self.dots} of {self.looks} looks at the screen")
+        if self.menu:
+            raise Failed("the boot menu showed (see menu.png)")
+        if self.dots < 2:
+            raise Failed("the start screen with the dots didn't show (see before-the-dots.png)")
 
 
 # Written once the login screen can be seen.
 LOGIN_SHOWN = "/run/porcelain-login/shown"
+
+
+def wait_for_hidden_menu(vm):
+    """The system hides the boot menu for the next start, once the login screen is there."""
+    wait_for("the hidden boot menu", lambda: vm.run("systemctl is-active porcelain-started.service", check=False) == "active", 20)
 
 
 def wait_for_login(vm):
@@ -313,11 +336,8 @@ def check_desktop(vm, out, password, measured):
     uptime = lambda: float(vm.run("cut -d' ' -f1 /proc/uptime"))
     measured["boot_to_login_s"] = uptime()
     start.stop()
-    log(f"the dots were in {start.dots} of {start.looks} looks at the screen")
-    if start.dots < 2:
-        raise Failed("the start screen with the dots didn't show (see before-the-dots.png)")
     # The next start has no boot menu either.
-    wait_for("the hidden boot menu", lambda: vm.run("systemctl is-active porcelain-started.service", check=False) == "active", 20)
+    wait_for_hidden_menu(vm)
 
     # The login screen asks who there is when it starts.
     vm.run(f"useradd --create-home --uid 1000 {USER} && echo {USER}:{password} | chpasswd")
