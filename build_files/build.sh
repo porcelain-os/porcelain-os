@@ -113,7 +113,7 @@ rpm -q noopenh264
 # We pin the series, which stands for our own part of it, and take its newest release every day.
 # After the packages above, as it needs git to see the tags. Without repositories: everything it needs is
 # here already, and the build should fail if that ever changes.
-LITEWEB_SERIES=v1.0
+LITEWEB_SERIES=v1.1
 LITEWEB_GIT=https://github.com/porcelain-os/liteweb
 LITEWEB_RELEASE=$(git ls-remote --tags --refs "$LITEWEB_GIT" "refs/tags/$LITEWEB_SERIES-*" | sed 's#.*/##' | sort -V | tail -1)
 LITEWEB_RPM="porcelain-browser-${LITEWEB_RELEASE#v}.fc45.$ARCH.rpm"
