@@ -276,6 +276,8 @@ class Watcher(threading.Thread):
     def __init__(self, out):
         super().__init__(daemon=True)
         self.out, self.dots, self.menu, self.looks, self.done = out, 0, 0, 0, threading.Event()
+        # How many looks in a row were black after the first dots, now and at the most.
+        self.black, self.longest = 0, 0
 
     def run(self):
         last = None
@@ -286,6 +288,10 @@ class Watcher(threading.Thread):
             if self.looks % 4 == 0 and image != last:
                 image.save(self.out / f"start-{self.looks:03}.png")
                 last = image
+            middle, down = image.width // 2, image.height // 2
+            black = image.convert("L").crop((middle - 100, down - 100, middle + 100, down + 100)).getextrema()[1] <= 6
+            self.black = self.black + 1 if black and self.dots else 0
+            self.longest = max(self.longest, self.black)
             if shows_dots(image):
                 self.dots += 1
                 if self.dots == 2:
@@ -300,11 +306,13 @@ class Watcher(threading.Thread):
         """What it saw has to be right: no boot menu, only the dots."""
         self.done.set()
         self.join()
-        log(f"the dots were in {self.dots} of {self.looks} looks at the screen")
+        log(f"the dots were in {self.dots} of {self.looks} looks at the screen; then it was black for up to {self.longest}")
         if self.menu:
             raise Failed("the boot menu showed (see menu.png)")
         if self.dots < 2:
             raise Failed("the start screen with the dots didn't show (see before-the-dots.png)")
+        if self.longest > 3:
+            raise Failed(f"the screen was black for {self.longest} looks between the dots and the login screen")
 
 
 # Written once the login screen can be seen.

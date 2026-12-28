@@ -215,6 +215,10 @@ rmdir /var/roothome
 lsinitrd "/usr/lib/modules/$KERNEL/initramfs.img" > /tmp/initramfs.txt
 grep -q usr/libexec/porcelain-splash /tmp/initramfs.txt
 
+### SELinux: what our own programs need on top of Fedora's policy
+semodule --noreload --install /ctx/selinux/porcelain.cil
+[ "$(matchpathcon -n /var/lib/porcelain-login/last)" = system_u:object_r:xdm_var_lib_t:s0 ]
+
 # Fail the build if the niri config doesn't parse.
 niri validate -c /etc/niri/config.kdl
 # The same for the login screen's.
