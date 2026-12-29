@@ -432,9 +432,7 @@ window-rule {
 
     open-floating true
     open-focused false
-    opacity 0.0
-    // Outside the screen as well: the desktop draws its shadow even around a window without opacity.
-    default-floating-position x=-5000 y=-5000 relative-to="bottom-right"
+    unseen true
 }
 
 // Porcelain: the top bar and the dock are glass, with their menus and popups;
