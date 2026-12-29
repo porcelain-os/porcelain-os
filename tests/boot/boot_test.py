@@ -248,8 +248,9 @@ def shows_dots(image):
     middle, down = image.width // 2, image.height
     if down < 400:
         return False
-    # A little lighter at the top than at the bottom. The screen before it is black.
-    top, bottom = image.getpixel((middle, down // 20)), image.getpixel((middle, down - down // 20))
+    # A little lighter at the top than at the bottom. The screen before it is black. Not at the very
+    # edge: until the graphics driver is there, the VM's screen has another shape, and grey bars.
+    top, bottom = image.getpixel((middle, down // 10)), image.getpixel((middle, down - down // 10))
     if not (20 <= top <= 36 and 4 <= bottom <= 20):
         return False
     light = image.point(lambda v: 255 if v > 100 else 0).getbbox()
