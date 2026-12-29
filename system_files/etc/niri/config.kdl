@@ -402,11 +402,20 @@ window-rule {
     match app-id="^porcelain-text-editor$"
     match app-id="^porcelain-file-window$"
     match app-id="^porcelain-viewer$"
+    match app-id="^porcelain-install$"
 
     background-effect {
         blur true
         xray false
     }
+}
+
+// Porcelain: installing and uninstalling an app looks like a question in the middle of the screen.
+window-rule {
+    match app-id="^porcelain-install$"
+
+    // Tokens.radius-dialog
+    geometry-corner-radius 22
 }
 
 // Porcelain: the browser is glass, and so are its menus and dialogs. It draws the tint itself, and never under a website.
