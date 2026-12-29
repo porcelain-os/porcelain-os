@@ -1,8 +1,7 @@
-# Porcelain OS login (Phase 1).
-# tuigreet is a temporary text greeter; a Porcelain-styled greeter replaces it later.
+# The login screen: porcelain-login, from the shell's RPM. It runs in a niri of its own.
 [terminal]
 vt = 1
 
 [default_session]
-command = "tuigreet --time --asterisks --greeting 'Welcome to Porcelain OS' --cmd niri-session"
+command = "/usr/libexec/porcelain-login"
 user = "greetd"

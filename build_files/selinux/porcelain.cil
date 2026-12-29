@@ -1,0 +1,10 @@
+; What Porcelain OS adds to Fedora's SELinux policy. build.sh installs it.
+
+; porcelain-splash starts in the initial RAM disk, before there is a policy, so it runs as the kernel
+; does. It draws into the screen's memory: under the name that a graphics card has right after
+; SELinux starts, and the one that it has right after its driver is loaded.
+(allow kernel_t device_t (chr_file (map)))
+(allow kernel_t xserver_misc_device_t (chr_file (map)))
+
+; The login screen remembers who logged in last, like GDM in its own folder.
+(filecon "/var/lib/porcelain-login(/.*)?" any (system_u object_r xdm_var_lib_t ((s0) (s0))))

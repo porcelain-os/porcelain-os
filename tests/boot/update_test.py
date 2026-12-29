@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from boot_test import Failed, Vm, log, wait_for
+from boot_test import Failed, Vm, Watcher, log, wait_for, wait_for_hidden_menu, wait_for_login
 
 UPDATE = "systemctl start porcelain-update.service; cat /run/porcelain/update.json"
 
@@ -52,13 +52,25 @@ def check(vm):
     now = versions(vm)
     if now["booted"] != new or now["rollback"] != old:
         raise Failed(f"after the restart: {now}")
-    wait_for("the login screen (tuigreet)", lambda: vm.run("pgrep -x tuigreet", check=False), 60)
+    wait_for_login(vm)
     state = vm.run("timeout 60 systemctl is-system-running --wait", timeout=70, check=False)
     if failed := vm.run("systemctl --failed --plain --no-legend | awk '{print $1}'").split():
         raise Failed(f"failed units after the update: {', '.join(failed)}")
     if (enforced := vm.run("getenforce")) != "Enforcing":
         raise Failed(f"SELinux after the update: {enforced}")
     log(f"system state: {state}; the new version runs")
+
+    # A version without the hidden boot menu made this start. The next one must not show it any more.
+    wait_for_hidden_menu(vm)
+    boot = lambda: vm.run("cat /proc/sys/kernel/random/boot_id")
+    before = boot()
+    vm.shell.sendall(b"systemctl reboot\n")
+    time.sleep(5)
+    watcher = Watcher(vm.out)
+    watcher.start()
+    wait_for("an answer after the second restart (see serial.log)", lambda: vm.answers() and boot() != before, 180)
+    wait_for_login(vm)
+    watcher.stop()
 
     vm.run("mkdir -p /var/new && mount -o ro,context=system_u:object_r:var_t:s0 /dev/disk/by-id/virtio-new /var/new")
     if (said := update(vm)).get("state") != "up_to_date":
