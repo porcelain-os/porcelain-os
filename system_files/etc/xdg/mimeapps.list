@@ -1,0 +1,10 @@
+# Porcelain OS: an app that somebody installs doesn't take these over by itself. The ones people
+# choose themselves are in ~/.config/mimeapps.list and win. For all other files, Files asks.
+[Default Applications]
+inode/directory=porcelain-files.desktop
+text/html=porcelain-browser.desktop
+application/xhtml+xml=porcelain-browser.desktop
+x-scheme-handler/http=porcelain-browser.desktop
+x-scheme-handler/https=porcelain-browser.desktop
+application/vnd.debian.binary-package=porcelain-install.desktop
+application/x-rpm=porcelain-install.desktop

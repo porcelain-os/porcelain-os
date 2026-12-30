@@ -37,12 +37,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-20
-NIRI_NVR=niri-26.04-20.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-21
+NIRI_NVR=niri-26.04-21.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=fc5e64217be72baccd2efe5690ed2aae6f100361042308cbfc6eeacde6b1ea91 ;;
-  aarch64) NIRI_SHA256=10bc5b5671093f096e2075a4ca9579116416718dfbccd25082d098d5492aa555 ;;
+  x86_64)  NIRI_SHA256=6b5cf0063ce00f9dcdb68aaa27302a2d386fa9a0fc9c2bff00c94c7a61a5fe8d ;;
+  aarch64) NIRI_SHA256=b3e945ba11e23fcb423a522a195d0afab2aa49e802730a3cf2a1b056ab0a9764 ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -56,11 +56,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # (porcelain-files), and the Terminal's own commands. Its CI builds the RPM and publishes it as a
 # release; we pin the release and check its SHA256 (from the release's
 # SHA256SUMS). The RPM pulls in upower for the battery status.
-SHELL_RELEASE=v0.22.0-1
-SHELL_NVR=porcelain-shell-0.22.0-1.fc45
+SHELL_RELEASE=v0.23.0-1
+SHELL_NVR=porcelain-shell-0.23.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=e88a0f071dc7ff43019f4a3342bea81f787b3209a70b097ce9a88818337912ba ;;
-  aarch64) SHELL_SHA256=e8506ed1be4311168d88020a87ca9d6b7b7f6e512bceb17cb3ce0a27bf374305 ;;
+  x86_64)  SHELL_SHA256=1f72d5f284b5c70048cac13146f9cb78951326aa1ed43c2f49bfd2905a1bbc85 ;;
+  aarch64) SHELL_SHA256=aedae06f1c43633a8b570aaa4235406b7b46d98d80a24d17841772ddbfa86c93 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -113,7 +113,7 @@ rpm -q noopenh264
 # We pin the series, which stands for our own part of it, and take its newest release every day.
 # After the packages above, as it needs git to see the tags. Without repositories: everything it needs is
 # here already, and the build should fail if that ever changes.
-LITEWEB_SERIES=v1.2
+LITEWEB_SERIES=v1.3
 LITEWEB_GIT=https://github.com/porcelain-os/liteweb
 LITEWEB_RELEASE=$(git ls-remote --tags --refs "$LITEWEB_GIT" "refs/tags/$LITEWEB_SERIES-*" | sed 's#.*/##' | sort -V | tail -1)
 LITEWEB_RPM="porcelain-browser-${LITEWEB_RELEASE#v}.fc45.$ARCH.rpm"
@@ -183,6 +183,10 @@ systemctl mask systemd-remount-fs.service
 # Secret Service), but gnome-keyring is the one in use (niri's portal config
 # picks it), so oo7 is masked and can never start beside it.
 systemctl --global mask oo7-daemon.service oo7-portal.service
+
+# geoclue's demo program would start with every login, and stay. It answers for the person when a program
+# asks where the computer is.
+echo "Hidden=true" >> /etc/xdg/autostart/geoclue-demo-agent.desktop
 
 # The top bar and the dock start with niri, for every user, and start again if
 # they crash (/usr/lib/systemd/user/porcelain-shell.service).

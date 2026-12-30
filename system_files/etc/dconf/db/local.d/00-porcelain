@@ -3,3 +3,7 @@
 font-name='Red Hat Display 11'
 document-font-name='Red Hat Text 11'
 color-scheme='prefer-light'
+
+# Chrome, VS Code and others that draw their own title bar: all three buttons, on the right.
+[org/gnome/desktop/wm/preferences]
+button-layout=':minimize,maximize,close'
