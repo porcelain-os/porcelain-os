@@ -116,9 +116,7 @@ window-rule {
 
 // The top bar and the dock are glass, with their menus and popups;
 // their rules are in porcelain.kdl. They draw the deck's tint (or a solid color
-// with Reduce transparency); niri blurs what is behind them. The dock's edge strip
-// (porcelain-dock-edge, there while a maximized window hides the dock) is
-// invisible and isn't matched.
+// with Reduce transparency); niri blurs what is behind them.
 
 // the shortcuts people know from Windows and macOS, and few others. "Mod" is the Engine
 // key (Super). niri's own ones for tiling are gone: here every window floats. Alt+Tab goes through
