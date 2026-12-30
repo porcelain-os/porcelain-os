@@ -184,6 +184,10 @@ systemctl mask systemd-remount-fs.service
 # picks it), so oo7 is masked and can never start beside it.
 systemctl --global mask oo7-daemon.service oo7-portal.service
 
+# geoclue's demo program would start with every login, and stay. It answers for the person when a program
+# asks where the computer is.
+echo "Hidden=true" >> /etc/xdg/autostart/geoclue-demo-agent.desktop
+
 # The top bar and the dock start with niri, for every user, and start again if
 # they crash (/usr/lib/systemd/user/porcelain-shell.service).
 systemctl --global enable porcelain-shell.service
