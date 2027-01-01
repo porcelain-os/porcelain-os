@@ -219,6 +219,24 @@ rmdir /var/roothome
 lsinitrd "/usr/lib/modules/$KERNEL/initramfs.img" > /tmp/initramfs.txt
 grep -q usr/libexec/porcelain-splash /tmp/initramfs.txt
 
+### Updates: only what we signed
+# bootc asks these rules before it takes an update. All other images stay as they are in Fedora.
+# The publishing job signs with the key's other half, and looks with this rule before anyone gets it.
+install -Dm644 /ctx/cosign.pub /usr/share/pki/porcelain/updates.pub
+python3 - <<'PY'
+import json
+path = "/usr/share/containers/policy.json"
+with open(path) as file:
+    policy = json.load(file)
+policy["transports"]["docker"]["ghcr.io/porcelain-os/porcelain-os"] = [{
+    "type": "sigstoreSigned",
+    "keyPath": "/usr/share/pki/porcelain/updates.pub",
+    "signedIdentity": {"type": "matchRepository"},
+}]
+with open(path, "w") as file:
+    json.dump(policy, file, indent=4)
+PY
+
 ### SELinux: what our own programs need on top of Fedora's policy
 semodule --noreload --install /ctx/selinux/porcelain.cil
 [ "$(matchpathcon -n /var/lib/porcelain-login/last)" = system_u:object_r:xdm_var_lib_t:s0 ]
