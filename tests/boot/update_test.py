@@ -31,8 +31,8 @@ def update(vm):
     return json.loads(said[-1]) if said else {}
 
 
-def check(start):
-    vm = start()
+def check(turn_on):
+    vm = turn_on()
     log("waiting for the published version to boot")
     wait_for("an answer from the system (see serial.log)", vm.answers, 120)
     vm.run("mkdir -p /var/new && mount -o ro,context=system_u:object_r:var_t:s0 /dev/disk/by-id/virtio-new /var/new")
@@ -68,7 +68,7 @@ def check(start):
     vm.shut_down()
     watcher = Watcher(vm.out)
     watcher.start()
-    vm = start()
+    vm = turn_on()
     wait_for("an answer after the second start (see serial.log)", vm.answers, 180)
     wait_for_login(vm)
     watcher.stop()
@@ -90,12 +90,12 @@ def main():
     disk = ["-drive", f"if=none,id=new,format=raw,readonly=on,file={options.new}", "-device", "virtio-blk-pci,drive=new,serial=new"]
     vms = []
 
-    def start():
+    def turn_on():
         vms.append(Vm(options.disk, options.out, disk, keep=True))
         return vms[-1]
 
     try:
-        check(start)
+        check(turn_on)
         log("the published version updates to this one")
     except (Failed, TimeoutError, RuntimeError) as problem:
         log(f"FAILED: {problem}")
