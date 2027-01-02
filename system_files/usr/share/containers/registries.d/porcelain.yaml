@@ -1,0 +1,4 @@
+# Our updates have their signature next to them (see "Updates" in build.sh).
+docker:
+  ghcr.io/porcelain-os/porcelain-os:
+    use-sigstore-attachments: true

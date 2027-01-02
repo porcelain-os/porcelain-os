@@ -37,12 +37,12 @@ dnf5 -y remove \
 # CI builds the RPM and publishes it as a release; we pin the release and
 # check its SHA256 (from the release's SHA256SUMS). It replaces Fedora's niri
 # (epoch 1, so Fedora's package never wins).
-NIRI_RELEASE=porcelain-26.04-22
-NIRI_NVR=niri-26.04-22.porcelain.fc45
+NIRI_RELEASE=porcelain-26.04-23
+NIRI_NVR=niri-26.04-23.porcelain.fc45
 ARCH=$(uname -m)
 case "$ARCH" in
-  x86_64)  NIRI_SHA256=4114ff1e7d443d66b876ba539a11af42005df6822074107313a1b4a93ed4d90d ;;
-  aarch64) NIRI_SHA256=baec0fd33033d01936419fa27e95d54009b2b708f4a09c409d98b52c68e37a3c ;;
+  x86_64)  NIRI_SHA256=e9e61f984ff9feb49d80aa7f34c3e0066b7fe80352af6712c80a31d5408cc39e ;;
+  aarch64) NIRI_SHA256=984452bb9a975d9d246ecad39f3542a72f74ced95fe8ffbd39459dc6ecf1c68a ;;
   *) echo "No Porcelain niri build for $ARCH" >&2; exit 1 ;;
 esac
 NIRI_RPM="/tmp/$NIRI_NVR.$ARCH.rpm"
@@ -56,11 +56,11 @@ echo "$NIRI_SHA256  $NIRI_RPM" | sha256sum -c -
 # (porcelain-files), and the Terminal's own commands. Its CI builds the RPM and publishes it as a
 # release; we pin the release and check its SHA256 (from the release's
 # SHA256SUMS). The RPM pulls in upower for the battery status.
-SHELL_RELEASE=v0.24.1-1
-SHELL_NVR=porcelain-shell-0.24.1-1.fc45
+SHELL_RELEASE=v0.25.0-1
+SHELL_NVR=porcelain-shell-0.25.0-1.fc45
 case "$ARCH" in
-  x86_64)  SHELL_SHA256=17354406339767d398462e57c883c41fb2e3a751cd9b3ba88a8e7a199d124a6a ;;
-  aarch64) SHELL_SHA256=bb7ef242599312c8e2a184d9d0ac52cef9ad9f4741641e6fb49b176979f16052 ;;
+  x86_64)  SHELL_SHA256=485d4b16226e5e868f4912ba7933485e68f580d5cb0413748ab9588061e4a188 ;;
+  aarch64) SHELL_SHA256=dc00bd2a3ab34acd7325fba579dc7c39d6748d3a97744279aadcee927555baf8 ;;
 esac
 SHELL_RPM="/tmp/$SHELL_NVR.$ARCH.rpm"
 curl -fsSL --retry 3 -o "$SHELL_RPM" \
@@ -113,7 +113,7 @@ rpm -q noopenh264
 # We pin the series, which stands for our own part of it, and take its newest release every day.
 # After the packages above, as it needs git to see the tags. Without repositories: everything it needs is
 # here already, and the build should fail if that ever changes.
-LITEWEB_SERIES=v1.3
+LITEWEB_SERIES=v1.4
 LITEWEB_GIT=https://github.com/porcelain-os/liteweb
 LITEWEB_RELEASE=$(git ls-remote --tags --refs "$LITEWEB_GIT" "refs/tags/$LITEWEB_SERIES-*" | sed 's#.*/##' | sort -V | tail -1)
 LITEWEB_RPM="porcelain-browser-${LITEWEB_RELEASE#v}.fc45.$ARCH.rpm"
@@ -218,6 +218,24 @@ chmod 0644 "/usr/lib/modules/$KERNEL/initramfs.img"
 rmdir /var/roothome
 lsinitrd "/usr/lib/modules/$KERNEL/initramfs.img" > /tmp/initramfs.txt
 grep -q usr/libexec/porcelain-splash /tmp/initramfs.txt
+
+### Updates: only what we signed
+# bootc asks these rules before it takes an update. All other images stay as they are in Fedora.
+# The publishing job signs with the key's other half, and looks with this rule before anyone gets it.
+install -Dm644 /ctx/cosign.pub /usr/share/pki/porcelain/updates.pub
+python3 - <<'PY'
+import json
+path = "/usr/share/containers/policy.json"
+with open(path) as file:
+    policy = json.load(file)
+policy["transports"]["docker"]["ghcr.io/porcelain-os/porcelain-os"] = [{
+    "type": "sigstoreSigned",
+    "keyPath": "/usr/share/pki/porcelain/updates.pub",
+    "signedIdentity": {"type": "matchRepository"},
+}]
+with open(path, "w") as file:
+    json.dump(policy, file, indent=4)
+PY
 
 ### SELinux: what our own programs need on top of Fedora's policy
 semodule --noreload --install /ctx/selinux/porcelain.cil

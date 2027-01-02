@@ -4,7 +4,7 @@
     update_test.py --disk disk.raw --new new.raw --out results/
 
 `disk.raw` has the published version, made by make-disk.sh so that it finds its updates in
-/var/new. `new.raw` is an ext4 disk with the new image (an OCI folder), and gets mounted there.
+/var/new, and gets changed. `new.raw` is an ext4 disk with the new image (an OCI folder), and gets mounted there.
 The boot test looks at the new image on a new disk. This one sees what only goes wrong on the way:
 for example, files with SELinux labels that the old version doesn't know.
 """
@@ -31,7 +31,8 @@ def update(vm):
     return json.loads(said[-1]) if said else {}
 
 
-def check(vm):
+def check(turn_on):
+    vm = turn_on()
     log("waiting for the published version to boot")
     wait_for("an answer from the system (see serial.log)", vm.answers, 120)
     vm.run("mkdir -p /var/new && mount -o ro,context=system_u:object_r:var_t:s0 /dev/disk/by-id/virtio-new /var/new")
@@ -61,16 +62,18 @@ def check(vm):
     log(f"system state: {state}; the new version runs")
 
     # A version without the hidden boot menu made this start. The next one must not show it any more.
+    # It starts in a new VM: after a restart in the same one, QEMU's OpenGL shows nothing but black until the
+    # login screen in about one of four starts, whatever the system draws. Never in a new VM, or without OpenGL.
     wait_for_hidden_menu(vm)
-    boot = lambda: vm.run("cat /proc/sys/kernel/random/boot_id")
-    before = boot()
-    vm.shell.sendall(b"systemctl reboot\n")
-    time.sleep(5)
+    vm.shut_down()
     watcher = Watcher(vm.out)
     watcher.start()
-    wait_for("an answer after the second restart (see serial.log)", lambda: vm.answers() and boot() != before, 180)
+    vm = turn_on()
+    wait_for("an answer after the second start (see serial.log)", vm.answers, 180)
     wait_for_login(vm)
     watcher.stop()
+    if versions(vm)["booted"] != new:
+        raise Failed(f"after the second start: {versions(vm)}")
 
     vm.run("mkdir -p /var/new && mount -o ro,context=system_u:object_r:var_t:s0 /dev/disk/by-id/virtio-new /var/new")
     if (said := update(vm)).get("state") != "up_to_date":
@@ -85,19 +88,25 @@ def main():
     options = parser.parse_args()
     options.out.mkdir(parents=True, exist_ok=True)
     disk = ["-drive", f"if=none,id=new,format=raw,readonly=on,file={options.new}", "-device", "virtio-blk-pci,drive=new,serial=new"]
-    vm = Vm(options.disk, options.out, disk)
+    vms = []
+
+    def turn_on():
+        vms.append(Vm(options.disk, options.out, disk, keep=True))
+        return vms[-1]
+
     try:
-        check(vm)
+        check(turn_on)
         log("the published version updates to this one")
     except (Failed, TimeoutError, RuntimeError) as problem:
         log(f"FAILED: {problem}")
         sys.exit(1)
     finally:
-        try:
-            (options.out / "journal.txt").write_text(vm.run("journalctl --no-pager -o short-precise", timeout=60, check=False))
-        except (OSError, TimeoutError):
-            pass
-        vm.stop()
+        if vms:
+            try:
+                (options.out / "journal.txt").write_text(vms[-1].run("journalctl --no-pager -o short-precise", timeout=60, check=False))
+            except (OSError, TimeoutError):
+                pass
+            vms[-1].stop()
 
 
 if __name__ == "__main__":

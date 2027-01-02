@@ -59,7 +59,8 @@ def log(message):
 class Vm:
     """The VM: QEMU, its monitor (QMP) and a root shell inside."""
 
-    def __init__(self, disk, out, more=()):
+    def __init__(self, disk, out, more=(), keep=False):
+        """With `keep`, what it writes stays on the disk, for the next VM."""
         self.out = out
         self.qmp_path = out / "qmp.sock"
         self.shell_path = out / "shell.sock"
@@ -76,7 +77,7 @@ class Vm:
             "qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host",
             "-smp", "4", "-m", "4G",
             "-drive", f"if=pflash,format=raw,readonly=on,file={firmware}",
-            "-drive", f"if=virtio,format=raw,file={disk},snapshot=on",
+            "-drive", f"if=virtio,format=raw,file={disk}" + ("" if keep else ",snapshot=on"),
             "-device", "virtio-vga-gl", "-display", "sdl,gl=on", "-full-screen",
             "-nic", "user,model=virtio-net-pci",
             "-audiodev", "none,id=snd", "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd",
@@ -174,6 +175,17 @@ class Vm:
     def stop(self):
         self.process.kill()
         self.process.wait()
+
+    def shut_down(self):
+        """Turns it off the way people do, and makes room for the next VM in the same folder."""
+        self.shell.sendall(b"systemctl poweroff\n")
+        try:
+            self.process.wait(60)
+        except subprocess.TimeoutExpired:
+            raise Failed("it didn't turn off within 60 s") from None
+        self.qmp_path.unlink(missing_ok=True)
+        self.shell_path.unlink(missing_ok=True)
+        (self.out / "serial.log").rename(self.out / "serial-before.log")
 
 
 def wait_for(what, check, timeout):

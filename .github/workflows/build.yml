@@ -265,6 +265,12 @@ jobs:
           fi
           sudo chmod 666 /dev/kvm
 
+      # An update must never leave computers without the next one.
+      - name: See if it takes what we sign, and nothing else
+        run: |
+          image=$(sudo podman pull -q "oci:${RUNNER_TEMP}/image")
+          sudo podman run --rm -v "$PWD/tests:/tests:ro" "$image" /tests/signature.sh ghcr.io/porcelain-os/porcelain-os:latest
+
       - name: Install the published version on a disk
         env:
           PUBLISHED: ghcr.io/porcelain-os/porcelain-os@${{ needs.build_push.outputs.published }}
@@ -376,10 +382,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Under a name that no computer looks at. It's `latest` only once it is signed.
       - name: Create and push manifest
         id: push-image
-        env:
-          ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
         run: |
           set -euox pipefail
           SRC="${IMAGE_REGISTRY}/${IMAGE_NAME}:${DEFAULT_TAG}"
@@ -387,12 +392,8 @@ jobs:
             docker://${SRC}-amd64 \
             docker://${SRC}-arm64
 
-          for tag in ${ALIAS_TAGS}; do
-            podman manifest push --all --digestfile=/tmp/digestfile \
-              ${IMAGE_NAME}:manifest \
-              docker://${IMAGE_REGISTRY}/${IMAGE_NAME}:${tag}
-          done
-
+          podman manifest push --all --digestfile=/tmp/digestfile \
+            ${IMAGE_NAME}:manifest "docker://${SRC}-next"
           digest=$(< /tmp/digestfile)
 
           echo "digest=${digest}" >> $GITHUB_OUTPUT
@@ -419,3 +420,20 @@ jobs:
           # use old bundle format, so we can use newer cosign 3.X.X instead of 2.X.X
           # --recursive signs the multi-arch list and each architecture's image.
           cosign sign -y --recursive --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY ${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}
+
+      - name: See if computers take it
+        env:
+          DIGEST: ${{ steps.push-image.outputs.digest }}
+        run: |
+          IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAME}"
+          podman run --rm -v "$PWD/tests:/tests:ro" "${IMAGE}:${DEFAULT_TAG}-amd64" /tests/signature.sh "${IMAGE}@${DIGEST}"
+
+      - name: Give it to everybody
+        env:
+          ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
+          DIGEST: ${{ steps.push-image.outputs.digest }}
+        run: |
+          IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAME}"
+          for tag in ${ALIAS_TAGS}; do
+            skopeo copy --all --preserve-digests "docker://${IMAGE}@${DIGEST}" "docker://${IMAGE}:${tag}"
+          done
